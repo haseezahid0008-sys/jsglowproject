@@ -1,21 +1,62 @@
-import { Boxes } from "lucide-react";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { products } from "@/lib/data";
+import { Button } from "@/components/ui/button";
+import {
+  Card,
+  CardContent,
+  CardHeader,
+  CardTitle,
+  CardDescription,
+} from "@/components/ui/card";
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/table";
+import { PlusCircle } from "lucide-react";
 
 export default function InventoryPage() {
   return (
     <div>
-      <h1 className="text-3xl font-bold mb-8 font-headline">Inventory</h1>
-      <Card className="flex flex-col items-center justify-center text-center p-8 md:p-16">
+      <div className="flex items-center justify-between mb-8">
+        <h1 className="text-3xl font-bold font-headline">Inventory</h1>
+        <Button>
+          <PlusCircle className="mr-2" />
+          Add Product
+        </Button>
+      </div>
+      <Card>
         <CardHeader>
-          <div className="mx-auto bg-muted rounded-full p-4 w-fit">
-            <Boxes className="h-12 w-12 text-muted-foreground" />
-          </div>
-          <CardTitle className="mt-4 font-headline">Inventory Management Coming Soon</CardTitle>
+          <CardTitle>Product List</CardTitle>
+          <CardDescription>
+            A list of all products in your inventory.
+          </CardDescription>
         </CardHeader>
         <CardContent>
-          <p className="text-muted-foreground max-w-md">
-            We are working hard to bring you a comprehensive inventory management system. Track your stock, manage reorders, and get notified for low inventory levels.
-          </p>
+          <Table>
+            <TableHeader>
+              <TableRow>
+                <TableHead>Product Name</TableHead>
+                <TableHead className="text-right">Cost Price</TableHead>
+                <TableHead className="text-right">Sale Price</TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {products.map((product) => (
+                <TableRow key={product.id}>
+                  <TableCell className="font-medium">{product.name}</TableCell>
+                  <TableCell className="text-right">
+                    ${product.costPrice.toFixed(2)}
+                  </TableCell>
+                  <TableCell className="text-right">
+                    ${product.salePrice.toFixed(2)}
+                  </TableCell>
+                </TableRow>
+              ))}
+            </TableBody>
+          </Table>
         </CardContent>
       </Card>
     </div>
