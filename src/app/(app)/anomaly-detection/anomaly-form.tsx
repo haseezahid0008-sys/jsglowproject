@@ -1,6 +1,6 @@
 "use client";
 
-import { useFormState } from "react-dom";
+import { useActionState } from "react";
 import {
   Card,
   CardContent,
@@ -22,7 +22,7 @@ const initialState: FormState = {
 };
 
 export function AnomalyForm() {
-  const [state, formAction] = useFormState(analyzeSale, initialState);
+  const [state, formAction] = useActionState(analyzeSale, initialState);
 
   return (
     <div className="max-w-2xl mx-auto">
