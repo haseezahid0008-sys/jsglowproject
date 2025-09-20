@@ -37,11 +37,16 @@ import {
 import { CalendarIcon, PlusCircle, Trash2 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { format } from "date-fns";
-import { products, salesmen } from "@/lib/data";
 import { useToast } from "@/hooks/use-toast";
+import { useEffect, useState } from "react";
+import { collection, getDocs, doc, getDoc, query, where, addDoc, serverTimestamp } from "firebase/firestore";
+import { auth, db } from "@/lib/firebase";
+import { useAuthState } from "react-firebase-hooks/auth";
+import type { Product, User } from "@/lib/data";
 
 const productSaleSchema = z.object({
   productId: z.string().min(1, "Product is required."),
+  productName: z.string(),
   quantity: z.coerce.number().min(1, "Quantity must be at least 1."),
   unitPrice: z.coerce.number().min(0, "Unit price cannot be negative."),
 });
@@ -50,7 +55,7 @@ const salesEntrySchema = z.object({
   date: z.date({
     required_error: "A date of sale is required.",
   }),
-  salesman: z.string().min(1, "Salesman is required."),
+  salesmanId: z.string().min(1, "Salesman is required."),
   customer: z.string().min(1, "Customer name is required."),
   products: z.array(productSaleSchema).min(1, "At least one product is required."),
   discount: z.coerce.number().min(0, "Discount cannot be negative.").optional(),
@@ -60,14 +65,58 @@ type SalesEntryFormValues = z.infer<typeof salesEntrySchema>;
 
 export default function SalesPage() {
   const { toast } = useToast();
+  const [user, loadingAuth] = useAuthState(auth);
+  const [userRole, setUserRole] = useState<string | null>(null);
+  const [products, setProducts] = useState<Product[]>([]);
+  const [salesmen, setSalesmen] = useState<User[]>([]);
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    const fetchData = async () => {
+      setLoading(true);
+      try {
+        // Fetch User Role
+        if (user) {
+          const userDoc = await getDoc(doc(db, "users", user.uid));
+          if (userDoc.exists()) {
+            const role = userDoc.data().role;
+            setUserRole(role);
+            if (role === 'salesman') {
+              form.setValue('salesmanId', user.uid);
+            }
+          }
+        }
+        
+        // Fetch Products
+        const productsSnapshot = await getDocs(collection(db, "products"));
+        const productsData = productsSnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Product));
+        setProducts(productsData);
+
+        // Fetch Salesmen
+        const q = query(collection(db, "users"), where("role", "==", "salesman"));
+        const salesmenSnapshot = await getDocs(q);
+        const salesmenData = salesmenSnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as User));
+        setSalesmen(salesmenData);
+
+      } catch (error) {
+        console.error("Error fetching data: ", error);
+        toast({ title: "Error", description: "Failed to load required data.", variant: "destructive" });
+      }
+      setLoading(false);
+    };
+
+    if (user) {
+      fetchData();
+    }
+  }, [user]);
 
   const form = useForm<SalesEntryFormValues>({
     resolver: zodResolver(salesEntrySchema),
     defaultValues: {
       date: new Date(),
-      salesman: "",
+      salesmanId: "",
       customer: "",
-      products: [{ productId: "", quantity: 1, unitPrice: 0 }],
+      products: [{ productId: "", productName: "", quantity: 1, unitPrice: 0 }],
       discount: 0,
     },
   });
@@ -77,13 +126,34 @@ export default function SalesPage() {
     name: "products",
   });
 
-  function onSubmit(data: SalesEntryFormValues) {
-    console.log(data);
-    toast({
-      title: "Sale Recorded",
-      description: "The new sale has been successfully recorded.",
-    });
-    form.reset();
+  async function onSubmit(data: SalesEntryFormValues) {
+    const totalAmount = data.products.reduce((acc, p) => acc + (p.quantity * p.unitPrice), 0) - (data.discount || 0);
+
+    try {
+        await addDoc(collection(db, "sales"), {
+            ...data,
+            totalAmount,
+            createdAt: serverTimestamp(),
+        });
+        toast({
+            title: "Sale Recorded",
+            description: "The new sale has been successfully recorded.",
+        });
+        form.reset({
+            date: new Date(),
+            salesmanId: userRole === 'salesman' ? user!.uid : "",
+            customer: "",
+            products: [{ productId: "", productName: "", quantity: 1, unitPrice: 0 }],
+            discount: 0,
+        });
+    } catch (error) {
+        console.error("Error saving sale: ", error);
+        toast({ title: "Error", description: "Failed to save the sale.", variant: "destructive" });
+    }
+  }
+
+  if (loadingAuth || loading) {
+    return <div>Loading...</div>;
   }
 
   return (
@@ -139,30 +209,32 @@ export default function SalesPage() {
                     </FormItem>
                   )}
                 />
-                 <FormField
-                  control={form.control}
-                  name="salesman"
-                  render={({ field }) => (
-                    <FormItem>
-                      <FormLabel>Salesman</FormLabel>
-                      <Select onValueChange={field.onChange} defaultValue={field.value}>
-                        <FormControl>
-                          <SelectTrigger>
-                            <SelectValue placeholder="Select a salesman" />
-                          </SelectTrigger>
-                        </FormControl>
-                        <SelectContent>
-                          {salesmen.map((salesman) => (
-                            <SelectItem key={salesman} value={salesman}>
-                              {salesman}
-                            </SelectItem>
-                          ))}
-                        </SelectContent>
-                      </Select>
-                      <FormMessage />
-                    </FormItem>
-                  )}
-                />
+                 {(userRole === 'admin' || userRole === 'manager') && (
+                    <FormField
+                    control={form.control}
+                    name="salesmanId"
+                    render={({ field }) => (
+                        <FormItem>
+                        <FormLabel>Salesman</FormLabel>
+                        <Select onValueChange={field.onChange} defaultValue={field.value}>
+                            <FormControl>
+                            <SelectTrigger>
+                                <SelectValue placeholder="Select a salesman" />
+                            </SelectTrigger>
+                            </FormControl>
+                            <SelectContent>
+                            {salesmen.map((salesman) => (
+                                <SelectItem key={salesman.id} value={salesman.id}>
+                                {salesman.name}
+                                </SelectItem>
+                            ))}
+                            </SelectContent>
+                        </Select>
+                        <FormMessage />
+                        </FormItem>
+                    )}
+                    />
+                 )}
               </div>
               <FormField
                 control={form.control}
@@ -199,6 +271,7 @@ export default function SalesPage() {
                               const product = products.find(p => p.id === value);
                               if (product) {
                                 form.setValue(`products.${index}.unitPrice`, product.salePrice);
+                                form.setValue(`products.${index}.productName`, product.name);
                               }
                               field.onChange(value);
                             }}
@@ -210,11 +283,11 @@ export default function SalesPage() {
                               </SelectTrigger>
                             </FormControl>
                             <SelectContent>
-                              {products.map((product) => (
+                              {products.length > 0 ? products.map((product) => (
                                 <SelectItem key={product.id} value={product.id}>
                                   {product.name}
                                 </SelectItem>
-                              ))}
+                              )) : <SelectItem value="loading" disabled>Loading products...</SelectItem>}
                             </SelectContent>
                           </Select>
                           <FormMessage />
@@ -263,7 +336,7 @@ export default function SalesPage() {
                 type="button"
                 variant="outline"
                 size="sm"
-                onClick={() => append({ productId: "", quantity: 1, unitPrice: 0 })}
+                onClick={() => append({ productId: "", productName: "", quantity: 1, unitPrice: 0 })}
                 className="mt-2"
               >
                 <PlusCircle className="mr-2 h-4 w-4" /> Add Product
@@ -279,5 +352,7 @@ export default function SalesPage() {
     </div>
   );
 }
+
+    
 
     

@@ -1,12 +1,15 @@
 
 
 
+
 export type Product = {
   id: string;
   name: string;
+  sku: string;
   piecesPerBox: number;
   costPrice: number;
   salePrice: number;
+  expiryDate?: string;
 };
 
 export const products: Product[] = [];
@@ -32,4 +35,7 @@ export type User = {
   role: Role;
   email: string;
 };
+    
+
+
     
