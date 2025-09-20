@@ -3,7 +3,7 @@
 
 import { useState, useEffect } from "react";
 import Link from "next/link";
-import { DollarSign, Package, ShoppingCart, MapPin, Briefcase, Warehouse } from "lucide-react";
+import { DollarSign, Package, ShoppingCart, MapPin, Briefcase, Warehouse, ClipboardCheck } from "lucide-react";
 import { StatsCard } from "@/components/dashboard/stats-card";
 import { SalesChart } from "@/components/dashboard/sales-chart";
 import { RecentSales } from "@/components/dashboard/recent-sales";
@@ -20,6 +20,10 @@ import type { User } from "@/lib/data";
 type SalesmanPlan = {
   todayLocation: string;
   itemsToCarry: string;
+};
+
+type WorkerTask = {
+  task: string;
 };
 
 const SalesmanDashboard = () => {
@@ -95,25 +99,70 @@ const SalesmanDashboard = () => {
 }
 
 const WorkerDashboard = () => {
+    const [task, setTask] = useState<WorkerTask | null>(null);
+    const [loading, setLoading] = useState(true);
+    const [user] = useAuthState(auth);
+
+    useEffect(() => {
+        const fetchTask = async () => {
+            if (user) {
+                try {
+                    const taskDoc = await getDoc(doc(db, "worker_tasks", user.uid));
+                    if (taskDoc.exists()) {
+                        setTask(taskDoc.data() as WorkerTask);
+                    }
+                } catch (error) {
+                    console.error("Error fetching worker task: ", error);
+                } finally {
+                    setLoading(false);
+                }
+            } else {
+                setLoading(false);
+            }
+        };
+
+        fetchTask();
+    }, [user]);
+
+    if (loading) {
+        return (
+            <div className="space-y-4">
+                <Skeleton className="h-48" />
+            </div>
+        );
+    }
+
     return (
         <div className="flex flex-col gap-8">
             <h1 className="text-3xl font-bold font-headline">Worker Dashboard</h1>
-            <Card className="flex flex-col items-center justify-center text-center p-8 md:p-16">
-                <CardHeader>
-                    <div className="mx-auto bg-muted rounded-full p-4 w-fit">
-                        <Warehouse className="h-12 w-12 text-muted-foreground" />
-                    </div>
-                    <CardTitle className="mt-4 font-headline">Welcome, Worker!</CardTitle>
-                </CardHeader>
-                <CardContent>
-                    <p className="text-muted-foreground max-w-md">
-                        Your main job is to manage the inventory. You can view and update stock from the Inventory page.
-                    </p>
-                    <Link href="/inventory" className="text-primary underline mt-4 inline-block">
-                        Go to Inventory
-                    </Link>
-                </CardContent>
-            </Card>
+             {task ? (
+                <Card>
+                    <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+                        <CardTitle className="text-sm font-medium">Today's Task</CardTitle>
+                        <ClipboardCheck className="h-4 w-4 text-muted-foreground" />
+                    </CardHeader>
+                    <CardContent>
+                        <p className="text-lg font-semibold">{task.task}</p>
+                    </CardContent>
+                </Card>
+            ) : (
+                <Card className="flex flex-col items-center justify-center text-center p-8 md:p-16">
+                    <CardHeader>
+                        <div className="mx-auto bg-muted rounded-full p-4 w-fit">
+                            <Warehouse className="h-12 w-12 text-muted-foreground" />
+                        </div>
+                        <CardTitle className="mt-4 font-headline">Welcome!</CardTitle>
+                    </CardHeader>
+                    <CardContent>
+                        <p className="text-muted-foreground max-w-md">
+                            Your task for today has not been set yet. You can manage inventory from the inventory page.
+                        </p>
+                        <Link href="/inventory" className="text-primary underline mt-4 inline-block">
+                            Go to Inventory
+                        </Link>
+                    </CardContent>
+                </Card>
+            )}
         </div>
     )
 }
