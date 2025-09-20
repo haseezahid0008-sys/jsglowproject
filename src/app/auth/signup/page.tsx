@@ -1,7 +1,7 @@
 
 "use client";
 
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
 import { createUserWithEmailAndPassword } from "firebase/auth";
 import { auth, db } from "@/lib/firebase";
@@ -27,6 +27,8 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { Role } from "@/lib/data";
+import { useAppSettings } from "@/components/app-settings-provider";
+import { Skeleton } from "@/components/ui/skeleton";
 
 
 export default function SignupPage() {
@@ -36,6 +38,13 @@ export default function SignupPage() {
   const [role, setRole] = useState<Role | "">("");
   const { toast } = useToast();
   const router = useRouter();
+  const { settings, loading: settingsLoading } = useAppSettings();
+
+  useEffect(() => {
+    if (!settingsLoading && !settings.signupVisible) {
+      router.push("/auth/login");
+    }
+  }, [settings, settingsLoading, router]);
 
   const handleEmailSignup = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -79,6 +88,32 @@ export default function SignupPage() {
         });
     }
   };
+  
+  if (settingsLoading || !settings.signupVisible) {
+    return (
+        <div className="flex items-center justify-center min-h-screen bg-background">
+            <Card className="mx-auto max-w-sm w-full">
+                <CardHeader>
+                    <Skeleton className="h-10 w-10 mx-auto" />
+                    <Skeleton className="h-7 w-48 mx-auto mt-2" />
+                    <Skeleton className="h-5 w-64 mx-auto mt-2" />
+                </CardHeader>
+                <CardContent className="space-y-4">
+                    <div className="space-y-2">
+                        <Skeleton className="h-4 w-16" />
+                        <Skeleton className="h-10 w-full" />
+                    </div>
+                     <div className="space-y-2">
+                        <Skeleton className="h-4 w-16" />
+                        <Skeleton className="h-10 w-full" />
+                    </div>
+                    <Skeleton className="h-10 w-full" />
+                     <Skeleton className="h-4 w-48 mx-auto" />
+                </CardContent>
+            </Card>
+        </div>
+    );
+  }
 
   return (
     <div className="flex items-center justify-center min-h-screen bg-background">

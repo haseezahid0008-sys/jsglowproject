@@ -4,46 +4,73 @@
 import { useState, useEffect } from "react";
 import { useTheme } from "next-themes";
 import { doc, getDoc, setDoc } from "firebase/firestore";
-import { db } from "@/lib/firebase";
+import { auth, db } from "@/lib/firebase";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { useToast } from "@/hooks/use-toast";
-import { Moon, Sun } from "lucide-react";
+import { Moon, Sun, UserPlus } from "lucide-react";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { currencies } from "@/lib/currencies";
+import { Switch } from "@/components/ui/switch";
+import { useAuthState } from "react-firebase-hooks/auth";
+import type { User } from "@/lib/data";
+
 
 export type AppSettings = {
   appName: string;
   logoUrl: string;
   faviconUrl: string;
   currency: string;
+  signupVisible: boolean;
 };
 
 export default function SettingsPage() {
   const { setTheme, theme } = useTheme();
   const { toast } = useToast();
+  const [user, authLoading] = useAuthState(auth);
+  const [role, setRole] = useState<string | null>(null);
+  const [roleLoading, setRoleLoading] = useState(true);
   const [settings, setSettings] = useState<AppSettings>({
     appName: "SalesFlow",
     logoUrl: "",
     faviconUrl: "",
     currency: "USD",
+    signupVisible: true,
   });
   const [loading, setLoading] = useState(false);
   const [mounted, setMounted] = useState(false);
 
   useEffect(() => {
     setMounted(true);
-    const fetchSettings = async () => {
-      const docRef = doc(db, "settings", "app");
-      const docSnap = await getDoc(docRef);
-      if (docSnap.exists()) {
-        setSettings(docSnap.data() as AppSettings);
+    const fetchSettingsAndRole = async () => {
+      // Fetch settings
+      const settingsDocRef = doc(db, "settings", "app");
+      const settingsSnap = await getDoc(settingsDocRef);
+      if (settingsSnap.exists()) {
+        setSettings(settingsSnap.data() as AppSettings);
+      }
+
+      // Fetch user role
+      if (user) {
+        try {
+            const userDoc = await getDoc(doc(db, "users", user.uid));
+            if (userDoc.exists()) {
+              setRole(userDoc.data().role as User['role']);
+            }
+        } catch (err) {
+            console.error("Error fetching user role: ", err);
+        } finally {
+            setRoleLoading(false);
+        }
+      } else if (!authLoading) {
+        setRoleLoading(false);
       }
     };
-    fetchSettings();
-  }, []);
+    
+    fetchSettingsAndRole();
+  }, [user, authLoading]);
 
   const handleInputChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const { name, value } = e.target;
@@ -52,6 +79,10 @@ export default function SettingsPage() {
   
   const handleCurrencyChange = (value: string) => {
     setSettings((prev) => ({ ...prev, currency: value }));
+  };
+  
+  const handleSwitchChange = (checked: boolean) => {
+    setSettings((prev) => ({ ...prev, signupVisible: checked }));
   };
 
   const handleSave = async () => {
@@ -76,8 +107,8 @@ export default function SettingsPage() {
     setLoading(false);
   };
   
-  if (!mounted) {
-    return null;
+  if (!mounted || authLoading || roleLoading) {
+    return null; // or a skeleton loader
   }
 
   return (
@@ -173,6 +204,35 @@ export default function SettingsPage() {
             </Button>
           </CardContent>
         </Card>
+
+        {role === 'admin' && (
+           <Card>
+            <CardHeader>
+                <CardTitle>Security</CardTitle>
+                <CardDescription>Manage application access and security settings.</CardDescription>
+            </CardHeader>
+            <CardContent className="space-y-6">
+                <div className="flex flex-row items-center justify-between rounded-lg border p-4">
+                    <div className="space-y-0.5">
+                        <Label className="flex items-center gap-2">
+                            <UserPlus />
+                            Sign Up Page Visibility
+                        </Label>
+                        <p className="text-sm text-muted-foreground">
+                            Control whether new users can create an account.
+                        </p>
+                    </div>
+                    <Switch
+                        checked={settings.signupVisible}
+                        onCheckedChange={handleSwitchChange}
+                    />
+                </div>
+                 <Button onClick={handleSave} disabled={loading}>
+                    {loading ? "Saving..." : "Save Security Settings"}
+                </Button>
+            </CardContent>
+           </Card>
+        )}
       </div>
     </div>
   );

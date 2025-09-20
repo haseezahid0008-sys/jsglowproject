@@ -2,7 +2,7 @@
 "use client";
 
 import React, { createContext, useContext, useState, useEffect } from 'react';
-import { doc, getDoc } from "firebase/firestore";
+import { doc, getDoc, onSnapshot } from "firebase/firestore";
 import { db } from "@/lib/firebase";
 import { AppSettings } from '@/app/(app)/settings/page';
 
@@ -20,37 +20,38 @@ export function AppSettingsProvider({ children }: { children: React.ReactNode })
     logoUrl: '',
     faviconUrl: '',
     currency: 'USD',
+    signupVisible: true,
   });
   const [loading, setLoading] = useState(true);
   
   useEffect(() => {
-    const fetchSettings = async () => {
-      try {
-        const docRef = doc(db, "settings", "app");
-        const docSnap = await getDoc(docRef);
+    const docRef = doc(db, "settings", "app");
+
+    const unsubscribe = onSnapshot(docRef, (docSnap) => {
         if (docSnap.exists()) {
-          const fetchedSettings = docSnap.data() as AppSettings;
-          setSettings(fetchedSettings);
-          if (fetchedSettings.faviconUrl) {
-              let link = document.querySelector<HTMLLinkElement>("link[rel*='icon']");
-              if (!link) {
-                  link = document.createElement('link');
-                  link.rel = 'icon';
-                  document.getElementsByTagName('head')[0].appendChild(link);
-              }
-              link.href = fetchedSettings.faviconUrl;
-          }
-          if (fetchedSettings.appName) {
-              document.title = fetchedSettings.appName;
-          }
+            const fetchedSettings = docSnap.data() as AppSettings;
+            setSettings(fetchedSettings);
+
+            if (fetchedSettings.faviconUrl) {
+                let link = document.querySelector<HTMLLinkElement>("link[rel*='icon']");
+                if (!link) {
+                    link = document.createElement('link');
+                    link.rel = 'icon';
+                    document.getElementsByTagName('head')[0].appendChild(link);
+                }
+                link.href = fetchedSettings.faviconUrl;
+            }
+            if (fetchedSettings.appName) {
+                document.title = fetchedSettings.appName;
+            }
         }
-      } catch (error) {
-        console.error("Error fetching settings:", error);
-      } finally {
         setLoading(false);
-      }
-    };
-    fetchSettings();
+    }, (error) => {
+        console.error("Error fetching settings in real-time:", error);
+        setLoading(false);
+    });
+
+    return () => unsubscribe();
   }, []);
 
   return (
