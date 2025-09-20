@@ -1,6 +1,7 @@
 
 "use client";
 
+import * as React from "react";
 import { useState, useEffect } from "react";
 import { db } from "@/lib/firebase";
 import { collection, query, orderBy, getDocs, doc, getDoc } from "firebase/firestore";
@@ -169,4 +170,3 @@ export default function SalesRecordsPage() {
     </div>
   );
 }
-
