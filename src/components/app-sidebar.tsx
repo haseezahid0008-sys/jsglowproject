@@ -1,3 +1,4 @@
+
 "use client";
 
 import {
@@ -20,6 +21,8 @@ import {
 } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { useAppSettings } from "./app-settings-provider";
+import Image from "next/image";
 
 const menuItems = [
   {
@@ -64,14 +67,19 @@ const secondaryMenuItems = [
 
 export function AppSidebar() {
   const pathname = usePathname();
+  const { settings } = useAppSettings();
 
   return (
     <Sidebar collapsible="icon" variant="sidebar" side="left">
       <SidebarHeader className="h-16 justify-center p-2 group-data-[collapsible=icon]:justify-center">
         <Link href="/dashboard" className="flex items-center gap-2">
-          <Warehouse className="h-8 w-8 text-primary" />
+          {settings.logoUrl ? (
+            <Image src={settings.logoUrl} alt="Logo" width={32} height={32} className="h-8 w-8" />
+          ) : (
+            <Warehouse className="h-8 w-8 text-primary" />
+          )}
           <span className="font-headline text-2xl font-semibold group-data-[collapsible=icon]:hidden">
-            SalesFlow
+            {settings.appName}
           </span>
         </Link>
       </SidebarHeader>
