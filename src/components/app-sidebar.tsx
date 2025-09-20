@@ -67,20 +67,29 @@ const secondaryMenuItems = [
 
 export function AppSidebar() {
   const pathname = usePathname();
-  const { settings } = useAppSettings();
+  const { settings, loading } = useAppSettings();
 
   return (
     <Sidebar collapsible="icon" variant="sidebar" side="left">
       <SidebarHeader className="h-16 justify-center p-2 group-data-[collapsible=icon]:justify-center">
         <Link href="/dashboard" className="flex items-center gap-2">
-          {settings.logoUrl ? (
-            <Image src={settings.logoUrl} alt="Logo" width={32} height={32} className="h-8 w-8" />
+          {loading ? (
+            <>
+              <div className="h-8 w-8 bg-muted rounded-full animate-pulse" />
+              <div className="h-6 w-32 bg-muted rounded-md animate-pulse group-data-[collapsible=icon]:hidden" />
+            </>
           ) : (
-            <Warehouse className="h-8 w-8 text-primary" />
+            <>
+              {settings.logoUrl ? (
+                <Image src={settings.logoUrl} alt="Logo" width={32} height={32} className="h-8 w-8" />
+              ) : (
+                <Warehouse className="h-8 w-8 text-primary" />
+              )}
+              <span className="font-headline text-2xl font-semibold group-data-[collapsible=icon]:hidden">
+                {settings.appName}
+              </span>
+            </>
           )}
-          <span className="font-headline text-2xl font-semibold group-data-[collapsible=icon]:hidden">
-            {settings.appName}
-          </span>
         </Link>
       </SidebarHeader>
       <SidebarContent className="p-2 flex flex-col justify-between">
