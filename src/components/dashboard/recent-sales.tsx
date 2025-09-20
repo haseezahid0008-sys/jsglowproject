@@ -33,6 +33,9 @@ export function RecentSales() {
 
         // Fetch salesman names for each sale
         const salesWithNames = await Promise.all(salesData.map(async (sale) => {
+          if (!sale.salesmanId) {
+              return { ...sale, salesmanName: "Unknown" };
+          }
           const userDoc = await getDoc(doc(db, "users", sale.salesmanId));
           const salesmanName = userDoc.exists() ? (userDoc.data() as User).name : "Unknown";
           return { ...sale, salesmanName };

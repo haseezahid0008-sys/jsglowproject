@@ -1,8 +1,4 @@
 
-
-
-
-
 export type Product = {
   id: string;
   name: string;
@@ -26,6 +22,8 @@ export type Sale = {
     salesmanId: string;
     salesmanName?: string; 
     customer: string;
+    customerPhone: string;
+    customerAddress: string;
     products: SaleProduct[];
     totalAmount: number;
     createdAt: { seconds: number; nanoseconds: number; };
@@ -55,7 +53,4 @@ export type User = {
   role: Role;
   email: string;
 };
-    
-
-
     

@@ -57,6 +57,8 @@ const salesEntrySchema = z.object({
   }),
   salesmanId: z.string().min(1, "Salesman is required."),
   customer: z.string().min(1, "Customer name is required."),
+  customerPhone: z.string().min(1, "Customer phone number is required."),
+  customerAddress: z.string().min(1, "Customer address is required."),
   products: z.array(productSaleSchema).min(1, "At least one product is required."),
   discount: z.coerce.number().min(0, "Discount cannot be negative.").optional(),
 });
@@ -116,6 +118,8 @@ export default function SalesPage() {
       date: new Date(),
       salesmanId: "",
       customer: "",
+      customerPhone: "",
+      customerAddress: "",
       products: [{ productId: "", productName: "", quantity: 1, unitPrice: 0 }],
       discount: 0,
     },
@@ -143,6 +147,8 @@ export default function SalesPage() {
             date: new Date(),
             salesmanId: userRole === 'salesman' ? user!.uid : "",
             customer: "",
+            customerPhone: "",
+            customerAddress: "",
             products: [{ productId: "", productName: "", quantity: 1, unitPrice: 0 }],
             discount: 0,
         });
@@ -249,6 +255,34 @@ export default function SalesPage() {
                   </FormItem>
                 )}
               />
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <FormField
+                  control={form.control}
+                  name="customerPhone"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>Customer Phone</FormLabel>
+                      <FormControl>
+                        <Input placeholder="e.g., 0300-1234567" {...field} />
+                      </FormControl>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+                <FormField
+                  control={form.control}
+                  name="customerAddress"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>Customer Address</FormLabel>
+                      <FormControl>
+                        <Input placeholder="e.g., Shop # 5, Main Market, Lahore" {...field} />
+                      </FormControl>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+              </div>
             </CardContent>
           </Card>
 
@@ -352,7 +386,3 @@ export default function SalesPage() {
     </div>
   );
 }
-
-    
-
-    
