@@ -2,7 +2,7 @@
 "use client";
 
 import { useState, useEffect } from "react";
-import { DollarSign, Package, ShoppingCart, MapPin, Calendar, Briefcase } from "lucide-react";
+import { DollarSign, Package, ShoppingCart, MapPin, Briefcase } from "lucide-react";
 import { StatsCard } from "@/components/dashboard/stats-card";
 import { SalesChart } from "@/components/dashboard/sales-chart";
 import { RecentSales } from "@/components/dashboard/recent-sales";
@@ -53,7 +53,6 @@ const SalesmanDashboard = () => {
        <div className="space-y-4">
         <Skeleton className="h-24" />
         <Skeleton className="h-24" />
-        <Skeleton className="h-24" />
       </div>
     );
   }
@@ -62,7 +61,7 @@ const SalesmanDashboard = () => {
     <div className="flex flex-col gap-8">
        <h1 className="text-3xl font-bold font-headline">Your Daily Plan</h1>
        {plan ? (
-         <div className="grid gap-4 md:grid-cols-1 lg:grid-cols-2">
+         <div className="grid gap-4 md:grid-cols-1">
             <Card>
                 <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
                     <CardTitle className="text-sm font-medium">Today's Location</CardTitle>
@@ -72,16 +71,7 @@ const SalesmanDashboard = () => {
                     <div className="text-2xl font-bold font-headline">{plan.todayLocation}</div>
                 </CardContent>
             </Card>
-            <Card>
-                <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-                    <CardTitle className="text-sm font-medium">Tomorrow's Location</CardTitle>
-                    <Calendar className="h-4 w-4 text-muted-foreground" />
-                </CardHeader>
-                <CardContent>
-                    <div className="text-2xl font-bold font-headline">{plan.tomorrowLocation}</div>
-                </CardContent>
-            </Card>
-             <Card className="lg:col-span-2">
+             <Card>
                 <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
                     <CardTitle className="text-sm font-medium">Items to Carry (Optional)</CardTitle>
                     <Briefcase className="h-4 w-4 text-muted-foreground" />
@@ -112,6 +102,11 @@ export default function DashboardPage() {
   const [user, loading, error] = useAuthState(auth);
   const [role, setRole] = useState<User['role'] | null>(null);
   const [roleLoading, setRoleLoading] = useState(true);
+  const [isClient, setIsClient] = useState(false);
+
+  useEffect(() => {
+    setIsClient(true);
+  }, []);
 
   useEffect(() => {
     const fetchUserRole = async () => {
@@ -131,10 +126,12 @@ export default function DashboardPage() {
         setRoleLoading(false);
       }
     };
-    fetchUserRole();
-  }, [user, loading]);
+    if (isClient) {
+        fetchUserRole();
+    }
+  }, [user, loading, isClient]);
 
-  if (loading || roleLoading) {
+  if (!isClient || loading || roleLoading) {
     return (
        <div>
         <div className="flex items-center justify-between">

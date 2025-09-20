@@ -18,7 +18,8 @@ import {
   FileText,
   Warehouse,
   Settings,
-  ClipboardList
+  ClipboardList,
+  BookCopy
 } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
@@ -46,7 +47,13 @@ const allMenuItems = [
     roles: ["admin", "manager", "cashier", "salesman"],
   },
   {
-    href: "/sales-plans",
+    href: "/sales-records",
+    label: "Sales Records",
+    icon: BookCopy,
+    roles: ["admin", "manager"],
+  },
+  {
+    href: "/salesman-plans",
     label: "Salesman Plans",
     icon: ClipboardList,
     roles: ["admin", "manager"],
