@@ -36,6 +36,7 @@ export default function SignupPage() {
       // Save user data to Firestore
       await setDoc(doc(db, "users", user.uid), {
         email: user.email,
+        role: "worker", // Assign default role
         createdAt: serverTimestamp(),
       });
 
