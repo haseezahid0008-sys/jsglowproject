@@ -30,7 +30,7 @@ import {
 import { Textarea } from "@/components/ui/textarea";
 import { useToast } from "@/hooks/use-toast";
 import { useState, useEffect } from "react";
-import { collection, getDocs, query, where, doc, setDoc } from "firebase/firestore";
+import { collection, getDocs, query, where, doc, setDoc, getDoc } from "firebase/firestore";
 import { db } from "@/lib/firebase";
 import type { User } from "@/lib/data";
 
@@ -44,22 +44,8 @@ type WorkerTaskFormValues = z.infer<typeof workerTaskSchema>;
 export default function WorkerTasksPage() {
   const { toast } = useToast();
   const [workers, setWorkers] = useState<User[]>([]);
+  const [tasks, setTasks] = useState<{ [key: string]: Partial<WorkerTaskFormValues> }>({});
   const [loading, setLoading] = useState(false);
-
-  useEffect(() => {
-    const fetchWorkers = async () => {
-      try {
-        const q = query(collection(db, "users"), where("role", "==", "worker"));
-        const querySnapshot = await getDocs(q);
-        const workersData = querySnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as User));
-        setWorkers(workersData);
-      } catch (error) {
-        console.error("Error fetching workers: ", error);
-        toast({ title: "Error", description: "Failed to fetch workers.", variant: "destructive" });
-      }
-    };
-    fetchWorkers();
-  }, [toast]);
 
   const form = useForm<WorkerTaskFormValues>({
     resolver: zodResolver(workerTaskSchema),
@@ -68,6 +54,40 @@ export default function WorkerTasksPage() {
       task: "",
     },
   });
+
+  const selectedWorkerId = form.watch("workerId");
+
+  useEffect(() => {
+    const fetchWorkersAndTasks = async () => {
+      try {
+        const q = query(collection(db, "users"), where("role", "==", "worker"));
+        const querySnapshot = await getDocs(q);
+        const workersData = querySnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as User));
+        setWorkers(workersData);
+
+        const tasksData: { [key: string]: Partial<WorkerTaskFormValues> } = {};
+        for (const worker of workersData) {
+            const taskDoc = await getDoc(doc(db, "worker_tasks", worker.id));
+            if (taskDoc.exists()) {
+                tasksData[worker.id] = taskDoc.data();
+            }
+        }
+        setTasks(tasksData);
+      } catch (error) {
+        console.error("Error fetching data: ", error);
+        toast({ title: "Error", description: "Failed to fetch workers or tasks.", variant: "destructive" });
+      }
+    };
+    fetchWorkersAndTasks();
+  }, [toast]);
+  
+  useEffect(() => {
+      if(selectedWorkerId && tasks[selectedWorkerId]) {
+          form.setValue("task", tasks[selectedWorkerId].task || "");
+      } else {
+          form.setValue("task", "");
+      }
+  }, [selectedWorkerId, tasks, form]);
 
   async function onSubmit(data: WorkerTaskFormValues) {
     setLoading(true);
@@ -79,7 +99,6 @@ export default function WorkerTasksPage() {
         title: "Task Assigned",
         description: "The task has been successfully assigned to the worker.",
       });
-      form.reset();
     } catch (error) {
       console.error("Error saving task:", error);
       toast({
@@ -98,9 +117,9 @@ export default function WorkerTasksPage() {
         <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-8">
           <Card>
             <CardHeader>
-              <CardTitle>Assign a New Task</CardTitle>
+              <CardTitle>Assign or Edit a Task</CardTitle>
               <CardDescription>
-                Select a worker and write down their task for the day.
+                Select a worker to view, edit, or assign a new task for the day.
               </CardDescription>
             </CardHeader>
             <CardContent className="space-y-4">
@@ -154,7 +173,7 @@ export default function WorkerTasksPage() {
           </Card>
 
           <div className="flex justify-end">
-            <Button type="submit" disabled={loading}>
+            <Button type="submit" disabled={loading || !selectedWorkerId}>
               {loading ? "Assigning Task..." : "Assign Task"}
             </Button>
           </div>

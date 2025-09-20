@@ -31,7 +31,7 @@ import {
 import { Textarea } from "@/components/ui/textarea";
 import { useToast } from "@/hooks/use-toast";
 import { useState, useEffect } from "react";
-import { collection, getDocs, query, where, doc, setDoc } from "firebase/firestore";
+import { collection, getDocs, query, where, doc, setDoc, getDoc } from "firebase/firestore";
 import { db } from "@/lib/firebase";
 import type { User } from "@/lib/data";
 
@@ -48,21 +48,7 @@ export default function SalesPlansPage() {
   const { toast } = useToast();
   const [salesmen, setSalesmen] = useState<User[]>([]);
   const [loading, setLoading] = useState(false);
-
-  useEffect(() => {
-    const fetchSalesmen = async () => {
-      try {
-        const q = query(collection(db, "users"), where("role", "==", "salesman"));
-        const querySnapshot = await getDocs(q);
-        const salesmenData = querySnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as User));
-        setSalesmen(salesmenData);
-      } catch (error) {
-        console.error("Error fetching salesmen: ", error);
-        toast({ title: "Error", description: "Failed to fetch salesmen.", variant: "destructive" });
-      }
-    };
-    fetchSalesmen();
-  }, [toast]);
+  const [plans, setPlans] = useState<{ [key: string]: Partial<SalesPlanFormValues> }>({});
 
   const form = useForm<SalesPlanFormValues>({
     resolver: zodResolver(salesPlanSchema),
@@ -73,6 +59,49 @@ export default function SalesPlansPage() {
       itemsToCarry: "",
     },
   });
+
+  const selectedSalesmanId = form.watch("salesmanId");
+
+  useEffect(() => {
+    const fetchSalesmenAndPlans = async () => {
+      try {
+        const q = query(collection(db, "users"), where("role", "==", "salesman"));
+        const querySnapshot = await getDocs(q);
+        const salesmenData = querySnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as User));
+        setSalesmen(salesmenData);
+        
+        // Fetch existing plans for all salesmen
+        const plansData: { [key: string]: Partial<SalesPlanFormValues> } = {};
+        for (const salesman of salesmenData) {
+            const planDoc = await getDoc(doc(db, "salesman_plans", salesman.id));
+            if (planDoc.exists()) {
+                plansData[salesman.id] = planDoc.data();
+            }
+        }
+        setPlans(plansData);
+
+      } catch (error) {
+        console.error("Error fetching data: ", error);
+        toast({ title: "Error", description: "Failed to fetch salesmen or plans.", variant: "destructive" });
+      }
+    };
+    fetchSalesmenAndPlans();
+  }, [toast]);
+  
+  useEffect(() => {
+    if (selectedSalesmanId && plans[selectedSalesmanId]) {
+      const plan = plans[selectedSalesmanId];
+      form.setValue("todayLocation", plan.todayLocation || "");
+      form.setValue("tomorrowLocation", plan.tomorrowLocation || "");
+      form.setValue("itemsToCarry", plan.itemsToCarry || "");
+    } else {
+      // Reset if no plan exists for the selected salesman
+      form.setValue("todayLocation", "");
+      form.setValue("tomorrowLocation", "");
+      form.setValue("itemsToCarry", "");
+    }
+  }, [selectedSalesmanId, plans, form]);
+
 
   async function onSubmit(data: SalesPlanFormValues) {
     setLoading(true);
@@ -86,7 +115,7 @@ export default function SalesPlansPage() {
         title: "Plan Saved",
         description: "The plan has been successfully saved for the salesman.",
       });
-      form.reset();
+      // No need to reset the form, user might want to edit another
     } catch (error) {
       console.error("Error saving plan:", error);
       toast({
@@ -105,9 +134,9 @@ export default function SalesPlansPage() {
         <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-8">
           <Card>
             <CardHeader>
-              <CardTitle>Create a New Plan</CardTitle>
+              <CardTitle>Create or Edit a Plan</CardTitle>
               <CardDescription>
-                Select a salesman and set their locations for today and tomorrow.
+                Select a salesman to view, edit, or create a new plan for their locations.
               </CardDescription>
             </CardHeader>
             <CardContent className="space-y-4">
@@ -187,7 +216,7 @@ export default function SalesPlansPage() {
           </Card>
 
           <div className="flex justify-end">
-            <Button type="submit" disabled={loading}>
+            <Button type="submit" disabled={loading || !selectedSalesmanId}>
               {loading ? "Saving Plan..." : "Save Plan"}
             </Button>
           </div>
@@ -196,4 +225,3 @@ export default function SalesPlansPage() {
     </div>
   );
 }
-
