@@ -10,24 +10,14 @@ import { RecentSales } from "@/components/dashboard/recent-sales";
 import { useAppSettings } from "@/components/app-settings-provider";
 import { getCurrencySymbol } from "@/lib/currencies";
 import { auth, db } from "@/lib/firebase";
-import { doc, getDoc, setDoc } from "firebase/firestore";
+import { doc, getDoc, setDoc, updateDoc, deleteDoc } from "firebase/firestore";
 import { useAuthState } from "react-firebase-hooks/auth";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
-import type { User } from "@/lib/data";
+import type { User, SalesmanPlan, WorkerTask } from "@/lib/data";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { useToast } from "@/hooks/use-toast";
-
-type SalesmanPlan = {
-  todayLocation: string;
-  itemsToCarry: string;
-};
-
-type WorkerTask = {
-  task: string;
-  progress?: string;
-};
 
 const SalesmanDashboard = () => {
   const [plan, setPlan] = useState<SalesmanPlan | null>(null);
@@ -35,19 +25,30 @@ const SalesmanDashboard = () => {
   const [user] = useAuthState(auth);
 
   useEffect(() => {
+    if (!user) {
+      setLoading(false);
+      return;
+    }
+
+    const planDocRef = doc(db, "salesman_plans", user.uid);
+
     const fetchPlan = async () => {
-      if (user) {
-        try {
-          const planDoc = await getDoc(doc(db, "salesman_plans", user.uid));
-          if (planDoc.exists()) {
-            setPlan(planDoc.data() as SalesmanPlan);
-          }
-        } catch (error) {
-          console.error("Error fetching salesman plan: ", error);
-        } finally {
-          setLoading(false);
+      try {
+        const planDoc = await getDoc(planDocRef);
+        if (planDoc.exists()) {
+          const planData = planDoc.data() as SalesmanPlan;
+          const now = new Date();
+          const today8AM = new Date(now.getFullYear(), now.getMonth(), now.getDate(), 8, 0, 0);
+          const planLastUpdated = planData.updatedAt?.toDate();
+
+          // This logic is now simplified or removed as per new request.
+          // For now, we just fetch the current plan.
+          // The automatic update logic can be re-evaluated if needed.
+          setPlan(planData);
         }
-      } else {
+      } catch (error) {
+        console.error("Error fetching salesman plan: ", error);
+      } finally {
         setLoading(false);
       }
     };
@@ -67,7 +68,7 @@ const SalesmanDashboard = () => {
   return (
     <div className="flex flex-col gap-8">
        <h1 className="text-3xl font-bold font-headline">Your Daily Plan</h1>
-       {plan ? (
+       {plan && plan.location ? (
          <div className="grid gap-4 md:grid-cols-1">
             <Card>
                 <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
@@ -75,7 +76,7 @@ const SalesmanDashboard = () => {
                     <MapPin className="h-4 w-4 text-muted-foreground" />
                 </CardHeader>
                 <CardContent>
-                    <div className="text-2xl font-bold font-headline">{plan.todayLocation}</div>
+                    <div className="text-2xl font-bold font-headline">{plan.location}</div>
                 </CardContent>
             </Card>
              <Card>
@@ -110,27 +111,40 @@ const WorkerDashboard = () => {
     const [isSubmitting, setIsSubmitting] = useState(false);
 
     useEffect(() => {
+        if (!user) {
+            setLoading(false);
+            return;
+        }
+
+        const taskDocRef = doc(db, "worker_tasks", user.uid);
         const fetchTask = async () => {
-            if (user) {
-                try {
-                    const taskDoc = await getDoc(doc(db, "worker_tasks", user.uid));
-                    if (taskDoc.exists()) {
-                        const taskData = taskDoc.data() as WorkerTask;
+            try {
+                const taskDoc = await getDoc(taskDocRef);
+                if (taskDoc.exists()) {
+                    const taskData = taskDoc.data() as WorkerTask;
+                    const now = new Date();
+                    const today1PM = new Date(now.getFullYear(), now.getMonth(), now.getDate(), 13, 0, 0); // 1 PM
+                    const taskLastUpdated = taskData.updatedAt?.toDate();
+
+                    if (taskLastUpdated && taskLastUpdated < today1PM && now >= today1PM) {
+                        // Task is old and current time is past 1 PM, reset it.
+                        await deleteDoc(taskDocRef);
+                        setTask(null);
+                        toast({ title: "Task Reset", description: "Your previous task has been cleared." });
+                    } else {
                         setTask(taskData);
                         setProgress(taskData.progress || "");
                     }
-                } catch (error) {
-                    console.error("Error fetching worker task: ", error);
-                } finally {
-                    setLoading(false);
                 }
-            } else {
+            } catch (error) {
+                console.error("Error fetching worker task: ", error);
+            } finally {
                 setLoading(false);
             }
         };
 
         fetchTask();
-    }, [user]);
+    }, [user, toast]);
 
     const handleProgressUpdate = async (e: React.FormEvent) => {
         e.preventDefault();

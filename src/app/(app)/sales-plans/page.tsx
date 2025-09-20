@@ -31,36 +31,34 @@ import {
 import { Textarea } from "@/components/ui/textarea";
 import { useToast } from "@/hooks/use-toast";
 import { useState, useEffect } from "react";
-import { collection, getDocs, query, where, doc, setDoc, getDoc, onSnapshot } from "firebase/firestore";
+import { collection, getDocs, query, where, doc, setDoc, getDoc, onSnapshot, addDoc, serverTimestamp } from "firebase/firestore";
 import { db } from "@/lib/firebase";
-import type { User } from "@/lib/data";
+import type { User, SalesmanPlan } from "@/lib/data";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Pencil } from "lucide-react";
 
 const salesPlanSchema = z.object({
   salesmanId: z.string().min(1, "Salesman is required."),
-  todayLocation: z.string().min(1, "Today's location is required."),
-  tomorrowLocation: z.string().min(1, "Tomorrow's location is required."),
+  location: z.string().min(1, "Location is required."),
   itemsToCarry: z.string().optional(),
 });
 
 type SalesPlanFormValues = z.infer<typeof salesPlanSchema>;
 
-type EnrichedPlan = SalesPlanFormValues & { salesmanName: string };
+type EnrichedPlan = SalesmanPlan & { salesmanName: string; salesmanId: string };
 
 export default function SalesPlansPage() {
   const { toast } = useToast();
   const [salesmen, setSalesmen] = useState<User[]>([]);
   const [loading, setLoading] = useState(false);
-  const [plans, setPlans] = useState<{ [key: string]: Partial<SalesPlanFormValues> }>({});
+  const [plans, setPlans] = useState<{ [key: string]: Partial<SalesmanPlan> }>({});
   const [allPlans, setAllPlans] = useState<EnrichedPlan[]>([]);
 
   const form = useForm<SalesPlanFormValues>({
     resolver: zodResolver(salesPlanSchema),
     defaultValues: {
       salesmanId: "",
-      todayLocation: "",
-      tomorrowLocation: "",
+      location: "",
       itemsToCarry: "",
     },
   });
@@ -83,9 +81,9 @@ export default function SalesPlansPage() {
 
     const plansCollectionRef = collection(db, "salesman_plans");
     const unsubscribe = onSnapshot(plansCollectionRef, async (snapshot) => {
-        const plansData: { [key: string]: Partial<SalesPlanFormValues> } = {};
+        const plansData: { [key: string]: Partial<SalesmanPlan> } = {};
         const enrichedPlansPromises = snapshot.docs.map(async (planDoc) => {
-            const plan = planDoc.data() as SalesPlanFormValues;
+            const plan = planDoc.data() as SalesmanPlan;
             plansData[planDoc.id] = plan;
 
             const userDoc = await getDoc(doc(db, "users", planDoc.id));
@@ -109,15 +107,13 @@ export default function SalesPlansPage() {
   useEffect(() => {
     if (selectedSalesmanId && plans[selectedSalesmanId]) {
       const plan = plans[selectedSalesmanId];
-      form.setValue("todayLocation", plan.todayLocation || "");
-      form.setValue("tomorrowLocation", plan.tomorrowLocation || "");
+      form.setValue("location", plan.location || "");
       form.setValue("itemsToCarry", plan.itemsToCarry || "");
     } else {
       // Reset if no plan exists for the selected salesman
       form.reset({
         salesmanId: selectedSalesmanId,
-        todayLocation: "",
-        tomorrowLocation: "",
+        location: "",
         itemsToCarry: "",
       });
     }
@@ -127,16 +123,32 @@ export default function SalesPlansPage() {
   async function onSubmit(data: SalesPlanFormValues) {
     setLoading(true);
     try {
-      await setDoc(doc(db, "salesman_plans", data.salesmanId), {
-        todayLocation: data.todayLocation,
-        tomorrowLocation: data.tomorrowLocation,
+      const planDocRef = doc(db, "salesman_plans", data.salesmanId);
+      const currentPlanDoc = await getDoc(planDocRef);
+
+      // If a plan already exists, move it to history
+      if (currentPlanDoc.exists()) {
+        const oldPlanData = currentPlanDoc.data() as SalesmanPlan;
+        if(oldPlanData.location) { // Only add to history if there was a location
+            await addDoc(collection(db, "salesman_plan_history"), {
+                ...oldPlanData,
+                salesmanId: data.salesmanId,
+                endDate: serverTimestamp() 
+            });
+        }
+      }
+      
+      // Set the new plan
+      await setDoc(planDocRef, {
+        location: data.location,
         itemsToCarry: data.itemsToCarry,
+        updatedAt: serverTimestamp(),
       });
+
       toast({
         title: "Plan Saved",
         description: "The plan has been successfully saved for the salesman.",
       });
-      // The form will stay, allowing edits to other salesmen
     } catch (error) {
       console.error("Error saving plan:", error);
       toast({
@@ -162,7 +174,7 @@ export default function SalesPlansPage() {
             <CardHeader>
               <CardTitle>Create or Edit a Plan</CardTitle>
               <CardDescription>
-                Select a salesman to view, edit, or create a new plan for their locations.
+                Select a salesman to set their location for the day.
               </CardDescription>
             </CardHeader>
             <CardContent className="space-y-4">
@@ -198,25 +210,12 @@ export default function SalesPlansPage() {
               />
               <FormField
                 control={form.control}
-                name="todayLocation"
+                name="location"
                 render={({ field }) => (
                   <FormItem>
-                    <FormLabel>Today's Location</FormLabel>
+                    <FormLabel>Location</FormLabel>
                     <FormControl>
                       <Input placeholder="e.g., Gulberg, Lahore" {...field} />
-                    </FormControl>
-                    <FormMessage />
-                  </FormItem>
-                )}
-              />
-              <FormField
-                control={form.control}
-                name="tomorrowLocation"
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>Tomorrow's Location</FormLabel>
-                    <FormControl>
-                      <Input placeholder="e.g., DHA, Lahore" {...field} />
                     </FormControl>
                     <FormMessage />
                   </FormItem>
@@ -261,8 +260,8 @@ export default function SalesPlansPage() {
             <TableHeader>
               <TableRow>
                 <TableHead>Salesman</TableHead>
-                <TableHead>Today's Location</TableHead>
-                <TableHead>Tomorrow's Location</TableHead>
+                <TableHead>Current Location</TableHead>
+                <TableHead>Items to Carry</TableHead>
                 <TableHead className="text-right">Actions</TableHead>
               </TableRow>
             </TableHeader>
@@ -277,8 +276,8 @@ export default function SalesPlansPage() {
                 allPlans.map((plan) => (
                   <TableRow key={plan.salesmanId}>
                     <TableCell className="font-medium">{plan.salesmanName}</TableCell>
-                    <TableCell>{plan.todayLocation}</TableCell>
-                    <TableCell>{plan.tomorrowLocation}</TableCell>
+                    <TableCell>{plan.location}</TableCell>
+                    <TableCell>{plan.itemsToCarry || "N/A"}</TableCell>
                     <TableCell className="text-right">
                       <Button variant="outline" size="sm" onClick={() => handleEditClick(plan.salesmanId)}>
                         <Pencil className="mr-2 h-4 w-4" />
@@ -295,4 +294,3 @@ export default function SalesPlansPage() {
     </div>
   );
 }
-

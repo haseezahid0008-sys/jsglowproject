@@ -53,4 +53,15 @@ export type User = {
   role: Role;
   email: string;
 };
-    
+
+export type SalesmanPlan = {
+  location: string;
+  itemsToCarry?: string;
+  updatedAt?: { seconds: number; nanoseconds: number; } | Date;
+};
+
+export type WorkerTask = {
+    task: string;
+    progress?: string;
+    updatedAt?: { seconds: number; nanoseconds: number; } | Date;
+};
