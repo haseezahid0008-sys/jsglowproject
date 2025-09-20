@@ -23,7 +23,7 @@ import {
 import { useAppSettings } from "@/components/app-settings-provider";
 import { getCurrencySymbol } from "@/lib/currencies";
 import { format } from "date-fns";
-import type { Sale, User, SaleProduct } from "@/lib/data";
+import type { Sale, User } from "@/lib/data";
 import { Badge } from "@/components/ui/badge";
 import {
   Collapsible,
@@ -120,8 +120,8 @@ export default function SalesRecordsPage() {
                 </TableRow>
               ) : (
                 sales.map((sale) => (
-                    <Collapsible asChild key={sale.id}>
-                      <>
+                  <Collapsible asChild key={sale.id}>
+                    <>
                       <TableRow>
                         <TableCell>{formatDate(sale.date)}</TableCell>
                         <TableCell>{sale.salesmanName}</TableCell>
@@ -132,7 +132,7 @@ export default function SalesRecordsPage() {
                         </TableCell>
                         <TableCell>
                           <CollapsibleTrigger asChild>
-                            <Button variant="ghost" size="sm" className="w-9 p-0">
+                            <Button variant="ghost" size="sm" className="w-full justify-start p-1 h-auto">
                               <Badge variant="outline">{sale.products.length} items</Badge>
                               <ChevronsUpDown className="h-4 w-4" />
                               <span className="sr-only">Toggle</span>
@@ -159,8 +159,8 @@ export default function SalesRecordsPage() {
                           </TableCell>
                         </TableRow>
                       </CollapsibleContent>
-                      </>
-                    </Collapsible>
+                    </>
+                  </Collapsible>
                 ))
               )}
             </TableBody>
