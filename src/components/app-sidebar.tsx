@@ -20,7 +20,8 @@ import {
   Settings,
   ClipboardList,
   BookCopy,
-  ClipboardPen
+  ClipboardPen,
+  BarChartHorizontalBig
 } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
@@ -63,6 +64,12 @@ const allMenuItems = [
     href: "/worker-tasks",
     label: "Worker Tasks",
     icon: ClipboardPen,
+    roles: ["admin", "manager"],
+  },
+  {
+    href: "/worker-progress",
+    label: "Worker Progress",
+    icon: BarChartHorizontalBig,
     roles: ["admin", "manager"],
   },
   {

@@ -3,19 +3,21 @@
 
 import { useState, useEffect } from "react";
 import Link from "next/link";
-import { DollarSign, Package, ShoppingCart, MapPin, Briefcase, Warehouse, ClipboardCheck } from "lucide-react";
+import { DollarSign, Package, ShoppingCart, MapPin, Briefcase, Warehouse, ClipboardCheck, CheckSquare } from "lucide-react";
 import { StatsCard } from "@/components/dashboard/stats-card";
 import { SalesChart } from "@/components/dashboard/sales-chart";
 import { RecentSales } from "@/components/dashboard/recent-sales";
 import { useAppSettings } from "@/components/app-settings-provider";
 import { getCurrencySymbol } from "@/lib/currencies";
 import { auth, db } from "@/lib/firebase";
-import { doc, getDoc } from "firebase/firestore";
+import { doc, getDoc, setDoc } from "firebase/firestore";
 import { useAuthState } from "react-firebase-hooks/auth";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import type { User } from "@/lib/data";
-
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { useToast } from "@/hooks/use-toast";
 
 type SalesmanPlan = {
   todayLocation: string;
@@ -24,6 +26,7 @@ type SalesmanPlan = {
 
 type WorkerTask = {
   task: string;
+  progress?: string;
 };
 
 const SalesmanDashboard = () => {
@@ -102,6 +105,9 @@ const WorkerDashboard = () => {
     const [task, setTask] = useState<WorkerTask | null>(null);
     const [loading, setLoading] = useState(true);
     const [user] = useAuthState(auth);
+    const [progress, setProgress] = useState("");
+    const { toast } = useToast();
+    const [isSubmitting, setIsSubmitting] = useState(false);
 
     useEffect(() => {
         const fetchTask = async () => {
@@ -109,7 +115,9 @@ const WorkerDashboard = () => {
                 try {
                     const taskDoc = await getDoc(doc(db, "worker_tasks", user.uid));
                     if (taskDoc.exists()) {
-                        setTask(taskDoc.data() as WorkerTask);
+                        const taskData = taskDoc.data() as WorkerTask;
+                        setTask(taskData);
+                        setProgress(taskData.progress || "");
                     }
                 } catch (error) {
                     console.error("Error fetching worker task: ", error);
@@ -124,10 +132,30 @@ const WorkerDashboard = () => {
         fetchTask();
     }, [user]);
 
+    const handleProgressUpdate = async (e: React.FormEvent) => {
+        e.preventDefault();
+        if (!user || !task) return;
+
+        setIsSubmitting(true);
+        try {
+            await setDoc(doc(db, "worker_tasks", user.uid), {
+                ...task,
+                progress: progress,
+            }, { merge: true });
+            toast({ title: "Success", description: "Your progress has been updated." });
+        } catch (error) {
+            console.error("Error updating progress: ", error);
+            toast({ title: "Error", description: "Failed to update progress.", variant: "destructive" });
+        } finally {
+            setIsSubmitting(false);
+        }
+    };
+
+
     if (loading) {
         return (
             <div className="space-y-4">
-                <Skeleton className="h-48" />
+                <Skeleton className="h-64" />
             </div>
         );
     }
@@ -137,12 +165,38 @@ const WorkerDashboard = () => {
             <h1 className="text-3xl font-bold font-headline">Worker Dashboard</h1>
              {task ? (
                 <Card>
-                    <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-                        <CardTitle className="text-sm font-medium">Today's Task</CardTitle>
-                        <ClipboardCheck className="h-4 w-4 text-muted-foreground" />
+                    <CardHeader>
+                        <CardTitle className="font-headline">Today's Task</CardTitle>
                     </CardHeader>
-                    <CardContent>
-                        <p className="text-lg font-semibold">{task.task}</p>
+                    <CardContent className="space-y-4">
+                        <div className="flex items-start p-4 border rounded-lg bg-muted/20">
+                            <ClipboardCheck className="h-6 w-6 mr-4 mt-1 text-primary"/>
+                            <div>
+                                <p className="text-sm text-muted-foreground">Your assigned task is:</p>
+                                <p className="text-lg font-semibold">{task.task}</p>
+                            </div>
+                        </div>
+
+                        <form onSubmit={handleProgressUpdate} className="space-y-4">
+                            <div className="space-y-2">
+                                <label htmlFor="progress" className="font-medium flex items-center gap-2">
+                                    <CheckSquare className="h-5 w-5" />
+                                    Update Your Progress
+                                </label>
+                                <Input 
+                                    id="progress"
+                                    value={progress}
+                                    onChange={(e) => setProgress(e.target.value)}
+                                    placeholder="e.g., 40 boxes packed, 10 remaining"
+                                />
+                                <p className="text-sm text-muted-foreground">
+                                    Let your manager know how much work you've completed.
+                                </p>
+                            </div>
+                            <Button type="submit" disabled={isSubmitting}>
+                                {isSubmitting ? "Updating..." : "Update Progress"}
+                            </Button>
+                        </form>
                     </CardContent>
                 </Card>
             ) : (
