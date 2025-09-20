@@ -1,3 +1,4 @@
+
 "use client";
 
 import { useFieldArray, useForm } from "react-hook-form";
@@ -225,7 +226,7 @@ export default function SalesPage() {
                       name={`products.${index}.quantity`}
                       render={({ field }) => (
                         <FormItem>
-                          <FormLabel>Quantity</FormLabel>
+                          <FormLabel>Quantity (Boxes)</FormLabel>
                           <FormControl>
                             <Input type="number" placeholder="0" {...field} />
                           </FormControl>
@@ -238,7 +239,7 @@ export default function SalesPage() {
                       name={`products.${index}.unitPrice`}
                       render={({ field }) => (
                         <FormItem>
-                          <FormLabel>Unit Price</FormLabel>
+                          <FormLabel>Price per Box</FormLabel>
                           <FormControl>
                             <Input type="number" placeholder="0.00" {...field} />
                           </FormControl>
@@ -278,3 +279,5 @@ export default function SalesPage() {
     </div>
   );
 }
+
+    

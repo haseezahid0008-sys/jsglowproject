@@ -1,6 +1,8 @@
+
 export type Product = {
   id: string;
   name: string;
+  piecesPerBox: number;
   costPrice: number;
   salePrice: number;
 };
@@ -18,3 +20,5 @@ export const recentSales: {
 }[] = [];
 
 export const salesData: { month: string; sales: number }[] = [];
+
+    
