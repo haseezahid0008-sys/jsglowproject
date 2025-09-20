@@ -31,9 +31,11 @@ import {
 import { Textarea } from "@/components/ui/textarea";
 import { useToast } from "@/hooks/use-toast";
 import { useState, useEffect } from "react";
-import { collection, getDocs, query, where, doc, setDoc, getDoc } from "firebase/firestore";
+import { collection, getDocs, query, where, doc, setDoc, getDoc, onSnapshot } from "firebase/firestore";
 import { db } from "@/lib/firebase";
 import type { User } from "@/lib/data";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { Pencil } from "lucide-react";
 
 const salesPlanSchema = z.object({
   salesmanId: z.string().min(1, "Salesman is required."),
@@ -44,11 +46,14 @@ const salesPlanSchema = z.object({
 
 type SalesPlanFormValues = z.infer<typeof salesPlanSchema>;
 
+type EnrichedPlan = SalesPlanFormValues & { salesmanName: string };
+
 export default function SalesPlansPage() {
   const { toast } = useToast();
   const [salesmen, setSalesmen] = useState<User[]>([]);
   const [loading, setLoading] = useState(false);
   const [plans, setPlans] = useState<{ [key: string]: Partial<SalesPlanFormValues> }>({});
+  const [allPlans, setAllPlans] = useState<EnrichedPlan[]>([]);
 
   const form = useForm<SalesPlanFormValues>({
     resolver: zodResolver(salesPlanSchema),
@@ -63,30 +68,43 @@ export default function SalesPlansPage() {
   const selectedSalesmanId = form.watch("salesmanId");
 
   useEffect(() => {
-    const fetchSalesmenAndPlans = async () => {
+    const fetchSalesmen = async () => {
       try {
         const q = query(collection(db, "users"), where("role", "==", "salesman"));
         const querySnapshot = await getDocs(q);
         const salesmenData = querySnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as User));
         setSalesmen(salesmenData);
-        
-        // Fetch existing plans for all salesmen
-        const plansData: { [key: string]: Partial<SalesPlanFormValues> } = {};
-        for (const salesman of salesmenData) {
-            const planDoc = await getDoc(doc(db, "salesman_plans", salesman.id));
-            if (planDoc.exists()) {
-                plansData[salesman.id] = planDoc.data();
-            }
-        }
-        setPlans(plansData);
-
       } catch (error) {
-        console.error("Error fetching data: ", error);
-        toast({ title: "Error", description: "Failed to fetch salesmen or plans.", variant: "destructive" });
+        console.error("Error fetching salesmen: ", error);
+        toast({ title: "Error", description: "Failed to fetch salesmen.", variant: "destructive" });
       }
     };
-    fetchSalesmenAndPlans();
-  }, [toast]);
+    fetchSalesmen();
+
+    const plansCollectionRef = collection(db, "salesman_plans");
+    const unsubscribe = onSnapshot(plansCollectionRef, async (snapshot) => {
+        const plansData: { [key: string]: Partial<SalesPlanFormValues> } = {};
+        const enrichedPlansPromises = snapshot.docs.map(async (planDoc) => {
+            const plan = planDoc.data() as SalesPlanFormValues;
+            plansData[planDoc.id] = plan;
+
+            const userDoc = await getDoc(doc(db, "users", planDoc.id));
+            const salesmanName = userDoc.exists() ? (userDoc.data() as User).name : "Unknown Salesman";
+
+            return {
+                ...plan,
+                salesmanId: planDoc.id,
+                salesmanName: salesmanName,
+            };
+        });
+
+        const resolvedEnrichedPlans = await Promise.all(enrichedPlansPromises);
+        setPlans(plansData);
+        setAllPlans(resolvedEnrichedPlans);
+    });
+
+    return () => unsubscribe();
+}, [toast]);
   
   useEffect(() => {
     if (selectedSalesmanId && plans[selectedSalesmanId]) {
@@ -96,9 +114,12 @@ export default function SalesPlansPage() {
       form.setValue("itemsToCarry", plan.itemsToCarry || "");
     } else {
       // Reset if no plan exists for the selected salesman
-      form.setValue("todayLocation", "");
-      form.setValue("tomorrowLocation", "");
-      form.setValue("itemsToCarry", "");
+      form.reset({
+        salesmanId: selectedSalesmanId,
+        todayLocation: "",
+        tomorrowLocation: "",
+        itemsToCarry: "",
+      });
     }
   }, [selectedSalesmanId, plans, form]);
 
@@ -115,7 +136,7 @@ export default function SalesPlansPage() {
         title: "Plan Saved",
         description: "The plan has been successfully saved for the salesman.",
       });
-      // No need to reset the form, user might want to edit another
+      // The form will stay, allowing edits to other salesmen
     } catch (error) {
       console.error("Error saving plan:", error);
       toast({
@@ -126,12 +147,17 @@ export default function SalesPlansPage() {
     }
     setLoading(false);
   }
+  
+  const handleEditClick = (salesmanId: string) => {
+      form.setValue("salesmanId", salesmanId);
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
 
   return (
-    <div className="max-w-2xl mx-auto">
-      <h1 className="text-3xl font-bold mb-8 font-headline">Salesman Daily Plans</h1>
+    <div className="space-y-8">
+      <h1 className="text-3xl font-bold font-headline">Salesman Daily Plans</h1>
       <Form {...form}>
-        <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-8">
+        <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-8 max-w-2xl mx-auto">
           <Card>
             <CardHeader>
               <CardTitle>Create or Edit a Plan</CardTitle>
@@ -146,7 +172,7 @@ export default function SalesPlansPage() {
                 render={({ field }) => (
                   <FormItem>
                     <FormLabel>Salesman</FormLabel>
-                    <Select onValueChange={field.onChange} defaultValue={field.value}>
+                    <Select onValueChange={field.onChange} value={field.value}>
                       <FormControl>
                         <SelectTrigger>
                           <SelectValue placeholder="Select a salesman" />
@@ -222,6 +248,51 @@ export default function SalesPlansPage() {
           </div>
         </form>
       </Form>
+      
+       <Card>
+        <CardHeader>
+          <CardTitle>All Saved Plans</CardTitle>
+          <CardDescription>
+            A list of all currently active plans for your salesmen.
+          </CardDescription>
+        </CardHeader>
+        <CardContent>
+          <Table>
+            <TableHeader>
+              <TableRow>
+                <TableHead>Salesman</TableHead>
+                <TableHead>Today's Location</TableHead>
+                <TableHead>Tomorrow's Location</TableHead>
+                <TableHead className="text-right">Actions</TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {allPlans.length === 0 ? (
+                <TableRow>
+                  <TableCell colSpan={4} className="text-center h-24">
+                    No plans saved yet.
+                  </TableCell>
+                </TableRow>
+              ) : (
+                allPlans.map((plan) => (
+                  <TableRow key={plan.salesmanId}>
+                    <TableCell className="font-medium">{plan.salesmanName}</TableCell>
+                    <TableCell>{plan.todayLocation}</TableCell>
+                    <TableCell>{plan.tomorrowLocation}</TableCell>
+                    <TableCell className="text-right">
+                      <Button variant="outline" size="sm" onClick={() => handleEditClick(plan.salesmanId)}>
+                        <Pencil className="mr-2 h-4 w-4" />
+                        Edit
+                      </Button>
+                    </TableCell>
+                  </TableRow>
+                ))
+              )}
+            </TableBody>
+          </Table>
+        </CardContent>
+      </Card>
     </div>
   );
 }
+
