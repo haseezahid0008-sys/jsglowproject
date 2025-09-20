@@ -7,20 +7,25 @@ import { AppHeader } from "@/components/app-header";
 import { useAuthState } from "react-firebase-hooks/auth";
 import { auth } from "@/lib/firebase";
 import { useRouter } from "next/navigation";
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { Skeleton } from "@/components/ui/skeleton";
 
 export default function AppLayout({ children }: { children: React.ReactNode }) {
   const [user, loading] = useAuthState(auth);
   const router = useRouter();
+  const [isClient, setIsClient] = useState(false);
 
   useEffect(() => {
-    if (!loading && !user) {
+    setIsClient(true);
+  }, []);
+
+  useEffect(() => {
+    if (!loading && !user && isClient) {
       router.push('/auth/login');
     }
-  }, [user, loading, router]);
+  }, [user, loading, router, isClient]);
 
-  if (loading) {
+  if (!isClient || loading) {
     return (
       <div className="flex min-h-screen">
         <div className="w-16 md:w-64 border-r p-2">
@@ -50,7 +55,7 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
   }
 
   if (!user) {
-    return null;
+    return null; // or a redirect component, the useEffect will handle redirection
   }
   
   return (
