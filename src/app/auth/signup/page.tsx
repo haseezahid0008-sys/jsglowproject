@@ -19,24 +19,53 @@ import { Label } from "@/components/ui/label";
 import { useToast } from "@/hooks/use-toast";
 import Link from "next/link";
 import { Warehouse } from "lucide-react";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import { Role, roles } from "@/lib/data";
 
 
 export default function SignupPage() {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [name, setName] = useState("");
+  const [role, setRole] = useState<Role | "">("");
   const { toast } = useToast();
   const router = useRouter();
 
   const handleEmailSignup = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (!role) {
+      toast({
+        title: "Error",
+        description: "Please select a role.",
+        variant: "destructive",
+      });
+      return;
+    }
+    
+    if (!name) {
+      toast({
+        title: "Error",
+        description: "Please enter your name.",
+        variant: "destructive",
+      });
+      return;
+    }
+
     try {
       const userCredential = await createUserWithEmailAndPassword(auth, email, password);
       const user = userCredential.user;
 
       // Save user data to Firestore
       await setDoc(doc(db, "users", user.uid), {
+        name: name,
         email: user.email,
-        role: "worker", // Assign default role
+        role: role,
         createdAt: serverTimestamp(),
       });
 
@@ -59,12 +88,23 @@ export default function SignupPage() {
           <Warehouse className="h-10 w-10 text-primary mx-auto mb-2" />
           <CardTitle className="text-2xl font-headline">Create an Account</CardTitle>
           <CardDescription>
-            Enter your email below to create your account
+            Enter your details below to create your account
           </CardDescription>
         </CardHeader>
         <CardContent>
           <form onSubmit={handleEmailSignup}>
             <div className="grid gap-4">
+              <div className="grid gap-2">
+                <Label htmlFor="name">Full Name</Label>
+                <Input
+                  id="name"
+                  type="text"
+                  placeholder="e.g., John Doe"
+                  required
+                  value={name}
+                  onChange={(e) => setName(e.target.value)}
+                />
+              </div>
               <div className="grid gap-2">
                 <Label htmlFor="email">Email</Label>
                 <Input
@@ -86,6 +126,19 @@ export default function SignupPage() {
                   onChange={(e) => setPassword(e.target.value)}
                 />
               </div>
+               <div className="grid gap-2">
+                <Label htmlFor="role">Role</Label>
+                <Select onValueChange={(value) => setRole(value as Role)} value={role}>
+                    <SelectTrigger id="role">
+                        <SelectValue placeholder="Select your role" />
+                    </SelectTrigger>
+                    <SelectContent>
+                        <SelectItem value="salesman">Salesman</SelectItem>
+                        <SelectItem value="cashier">Cashier</SelectItem>
+                        <SelectItem value="worker">Worker</SelectItem>
+                    </SelectContent>
+                </Select>
+              </div>
               <Button type="submit" className="w-full">
                 Sign Up
               </Button>
@@ -102,3 +155,4 @@ export default function SignupPage() {
     </div>
   );
 }
+
