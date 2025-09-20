@@ -47,7 +47,7 @@ const allMenuItems = [
   },
   {
     href: "/sales-plans",
-    label: "Sales Plans",
+    label: "Salesman Plans",
     icon: ClipboardList,
     roles: ["admin", "manager"],
   },
