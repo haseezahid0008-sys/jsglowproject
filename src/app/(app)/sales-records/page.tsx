@@ -120,7 +120,7 @@ export default function SalesRecordsPage() {
               ) : (
                 sales.map((sale) => (
                   <Collapsible asChild key={sale.id}>
-                    <>
+                    <React.Fragment>
                       <TableRow>
                         <TableCell>{formatDate(sale.date)}</TableCell>
                         <TableCell>{sale.salesmanName}</TableCell>
@@ -158,7 +158,7 @@ export default function SalesRecordsPage() {
                           </TableCell>
                         </TableRow>
                       </CollapsibleContent>
-                    </>
+                    </React.Fragment>
                   </Collapsible>
                 ))
               )}
@@ -169,3 +169,4 @@ export default function SalesRecordsPage() {
     </div>
   );
 }
+
