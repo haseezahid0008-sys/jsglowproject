@@ -26,7 +26,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { Role, roles } from "@/lib/data";
+import { Role } from "@/lib/data";
 
 
 export default function SignupPage() {
@@ -72,14 +72,13 @@ export default function SignupPage() {
       toast({ title: "Success", description: "Account created successfully. Please login." });
       router.push("/auth/login");
     } catch (error: any) {
-      toast({
-        title: "Error",
-        description: error.message,
-        variant: "destructive",
-      });
+        toast({
+            title: "Error",
+            description: error.message,
+            variant: "destructive",
+        });
     }
   };
-
 
   return (
     <div className="flex items-center justify-center min-h-screen bg-background">
@@ -155,4 +154,3 @@ export default function SignupPage() {
     </div>
   );
 }
-
