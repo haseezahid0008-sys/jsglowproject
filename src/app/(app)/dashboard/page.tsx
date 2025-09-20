@@ -19,7 +19,6 @@ import type { User } from "@/lib/data";
 
 type SalesmanPlan = {
   todayLocation: string;
-  tomorrowLocation: string;
   itemsToCarry: string;
 };
 
