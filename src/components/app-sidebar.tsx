@@ -60,6 +60,12 @@ const allMenuItems = [
     icon: ClipboardList,
     roles: ["admin", "manager"],
   },
+  {
+    href: "/sales-plan-history",
+    label: "Sales Plan History",
+    icon: BookCopy,
+    roles: ["admin", "manager"],
+  },
    {
     href: "/worker-tasks",
     label: "Worker Tasks",
