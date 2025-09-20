@@ -28,8 +28,10 @@ export default function SettingsPage() {
     faviconUrl: "",
   });
   const [loading, setLoading] = useState(false);
+  const [mounted, setMounted] = useState(false);
 
   useEffect(() => {
+    setMounted(true);
     const fetchSettings = async () => {
       const docRef = doc(db, "settings", "app");
       const docSnap = await getDoc(docRef);
@@ -66,6 +68,10 @@ export default function SettingsPage() {
     }
     setLoading(false);
   };
+  
+  if (!mounted) {
+    return null;
+  }
 
   return (
     <div>
