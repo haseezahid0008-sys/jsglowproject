@@ -2,6 +2,7 @@
 
 
 
+
 export type Product = {
   id: string;
   name: string;
@@ -11,6 +12,25 @@ export type Product = {
   salePrice: number;
   expiryDate?: string;
 };
+
+export type SaleProduct = {
+  productId: string;
+  productName: string;
+  quantity: number;
+  unitPrice: number;
+};
+
+export type Sale = {
+    id: string;
+    date: { seconds: number; nanoseconds: number; } | Date;
+    salesmanId: string;
+    salesmanName?: string; 
+    customer: string;
+    products: SaleProduct[];
+    totalAmount: number;
+    createdAt: { seconds: number; nanoseconds: number; };
+};
+
 
 export const products: Product[] = [];
 

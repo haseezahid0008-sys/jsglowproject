@@ -13,9 +13,9 @@ import { doc, getDoc } from "firebase/firestore";
 import { useAuthState } from "react-firebase-hooks/auth";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
+import type { User } from "@/lib/data";
 
 
-type UserRole = "admin" | "manager" | "cashier" | "salesman" | "worker";
 type SalesmanPlan = {
   todayLocation: string;
   tomorrowLocation: string;
@@ -40,6 +40,8 @@ const SalesmanDashboard = () => {
         } finally {
           setLoading(false);
         }
+      } else {
+        setLoading(false);
       }
     };
 
@@ -93,8 +95,8 @@ const SalesmanDashboard = () => {
          </div>
        ) : (
         <Card className="flex items-center justify-center p-8">
-            <CardContent>
-                <p className="text-muted-foreground">Your plan for today has not been set yet. Please check back later.</p>
+            <CardContent className="flex items-center justify-center">
+                <p className="text-muted-foreground text-center">Your plan for today has not been set yet. Please check back later or contact your manager.</p>
             </CardContent>
         </Card>
        )}
@@ -107,22 +109,32 @@ export default function DashboardPage() {
   const { settings } = useAppSettings();
   const currencySymbol = getCurrencySymbol(settings.currency);
 
-  const [user, loading] = useAuthState(auth);
-  const [role, setRole] = useState<UserRole | null>(null);
+  const [user, loading, error] = useAuthState(auth);
+  const [role, setRole] = useState<User['role'] | null>(null);
+  const [roleLoading, setRoleLoading] = useState(true);
 
   useEffect(() => {
     const fetchUserRole = async () => {
       if (user) {
-        const userDoc = await getDoc(doc(db, "users", user.uid));
-        if (userDoc.exists()) {
-          setRole(userDoc.data().role as UserRole);
+        try {
+            const userDoc = await getDoc(doc(db, "users", user.uid));
+            if (userDoc.exists()) {
+              setRole(userDoc.data().role as User['role']);
+            }
+        } catch (err) {
+            console.error("Error fetching user role: ", err);
+        } finally {
+            setRoleLoading(false);
         }
+      } else if (!loading) {
+        // if no user and not loading, we can stop loading role
+        setRoleLoading(false);
       }
     };
     fetchUserRole();
-  }, [user]);
+  }, [user, loading]);
 
-  if (loading || !role) {
+  if (loading || roleLoading) {
     return (
        <div>
         <div className="flex items-center justify-between">
@@ -146,45 +158,51 @@ export default function DashboardPage() {
     return <SalesmanDashboard />;
   }
 
-  return (
-    <div className="flex flex-col gap-8">
-      <div className="flex items-center justify-between">
-        <h1 className="text-3xl font-bold font-headline">Dashboard</h1>
-      </div>
-      <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
-        <StatsCard
-          title="Total Revenue"
-          value={`${currencySymbol}0.00`}
-          icon={DollarSign}
-          description="+0% from last month"
-        />
-        <StatsCard
-          title="Total Units Sold"
-          value="0"
-          icon={ShoppingCart}
-          description="+0% from last month"
-        />
-        <StatsCard
-          title="Best Selling Product"
-          value="N/A"
-          icon={Package}
-          description="0 units this month"
-        />
-        <StatsCard
-          title="Profit/Loss"
-          value={`+${currencySymbol}0.00`}
-          icon={DollarSign}
-          description="+0% from last month"
-        />
-      </div>
-      <div className="grid grid-cols-1 gap-4 lg:grid-cols-7">
-        <div className="lg:col-span-4">
-          <SalesChart />
+  // Admin, Manager, Cashier, Worker Dashboard
+  if (role) {
+      return (
+        <div className="flex flex-col gap-8">
+        <div className="flex items-center justify-between">
+            <h1 className="text-3xl font-bold font-headline">Dashboard</h1>
         </div>
-        <div className="lg:col-span-3">
-          <RecentSales />
+        <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
+            <StatsCard
+            title="Total Revenue"
+            value={`${currencySymbol}0.00`}
+            icon={DollarSign}
+            description="+0% from last month"
+            />
+            <StatsCard
+            title="Total Units Sold"
+            value="0"
+            icon={ShoppingCart}
+            description="+0% from last month"
+            />
+            <StatsCard
+            title="Best Selling Product"
+            value="N/A"
+            icon={Package}
+            description="0 units this month"
+            />
+            <StatsCard
+            title="Profit/Loss"
+            value={`+${currencySymbol}0.00`}
+            icon={DollarSign}
+            description="+0% from last month"
+            />
         </div>
-      </div>
-    </div>
-  );
+        <div className="grid grid-cols-1 gap-4 lg:grid-cols-7">
+            <div className="lg:col-span-4">
+            <SalesChart />
+            </div>
+            <div className="lg:col-span-3">
+            <RecentSales />
+            </div>
+        </div>
+        </div>
+    );
+  }
+
+  // Fallback for when role is not determined or no user
+  return null;
 }

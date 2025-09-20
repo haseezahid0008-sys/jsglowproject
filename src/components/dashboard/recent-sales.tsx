@@ -1,7 +1,7 @@
 
 "use client";
 
-import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
+import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import {
   Card,
   CardContent,
@@ -9,62 +9,89 @@ import {
   CardTitle,
   CardDescription,
 } from "@/components/ui/card";
-import { recentSales } from "@/lib/data";
-import { PlaceHolderImages } from "@/lib/placeholder-images";
 import { useAppSettings } from "../app-settings-provider";
 import { getCurrencySymbol } from "@/lib/currencies";
+import { useEffect, useState } from "react";
+import { db } from "@/lib/firebase";
+import { collection, query, orderBy, limit, getDocs, doc, getDoc } from "firebase/firestore";
+import type { Sale, User } from "@/lib/data";
+import { Skeleton } from "../ui/skeleton";
 
 export function RecentSales() {
-  const getImage = (id: string) => {
-    return PlaceHolderImages.find((img) => img.id === id);
-  };
   const { settings } = useAppSettings();
   const currencySymbol = getCurrencySymbol(settings.currency);
+  const [sales, setSales] = useState<Sale[]>([]);
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    const fetchRecentSales = async () => {
+      setLoading(true);
+      try {
+        const salesQuery = query(collection(db, "sales"), orderBy("createdAt", "desc"), limit(5));
+        const querySnapshot = await getDocs(salesQuery);
+        const salesData = querySnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Sale));
+
+        // Fetch salesman names for each sale
+        const salesWithNames = await Promise.all(salesData.map(async (sale) => {
+          const userDoc = await getDoc(doc(db, "users", sale.salesmanId));
+          const salesmanName = userDoc.exists() ? (userDoc.data() as User).name : "Unknown";
+          return { ...sale, salesmanName };
+        }));
+
+        setSales(salesWithNames);
+      } catch (error) {
+        console.error("Error fetching recent sales: ", error);
+      } finally {
+        setLoading(false);
+      }
+    };
+
+    fetchRecentSales();
+  }, []);
 
   return (
     <Card>
       <CardHeader>
         <CardTitle className="font-headline">Recent Sales</CardTitle>
-        <CardDescription>You have no sales this month.</CardDescription>
+        <CardDescription>Your most recent sales will appear here.</CardDescription>
       </CardHeader>
       <CardContent>
-        {recentSales.length === 0 ? (
+        {loading ? (
+            <div className="space-y-4">
+                <div className="flex items-center space-x-4"><Skeleton className="h-9 w-9 rounded-full" /><div className="space-y-2"><Skeleton className="h-4 w-[150px]" /><Skeleton className="h-4 w-[100px]" /></div></div>
+                <div className="flex items-center space-x-4"><Skeleton className="h-9 w-9 rounded-full" /><div className="space-y-2"><Skeleton className="h-4 w-[150px]" /><Skeleton className="h-4 w-[100px]" /></div></div>
+                <div className="flex items-center space-x-4"><Skeleton className="h-9 w-9 rounded-full" /><div className="space-y-2"><Skeleton className="h-4 w-[150px]" /><Skeleton className="h-4 w-[100px]" /></div></div>
+            </div>
+        ) : sales.length === 0 ? (
           <div className="text-center text-muted-foreground py-8">
             No recent sales
           </div>
         ) : (
           <div className="space-y-8">
-            {recentSales.map((sale) => {
-              const image = getImage(sale.avatar);
-              return (
-                <div key={sale.id} className="flex items-center">
-                  <Avatar className="h-9 w-9">
-                    {image && (
-                      <AvatarImage
-                        src={image.imageUrl}
-                        alt="Avatar"
-                        data-ai-hint={image.imageHint}
-                      />
-                    )}
-                    <AvatarFallback>
-                      {sale.name
-                        .split(" ")
-                        .map((n) => n[0])
-                        .join("")}
-                    </AvatarFallback>
-                  </Avatar>
-                  <div className="ml-4 space-y-1">
-                    <p className="text-sm font-medium leading-none">
-                      {sale.name}
-                    </p>
-                    <p className="text-sm text-muted-foreground">{sale.email}</p>
-                  </div>
-                  <div className="ml-auto font-medium font-headline">
-                    +{currencySymbol}{sale.amount.toFixed(2)}
-                  </div>
+            {sales.map((sale) => (
+              <div key={sale.id} className="flex items-center">
+                <Avatar className="h-9 w-9">
+                  <AvatarFallback>
+                    {sale.customer
+                      .split(" ")
+                      .map((n) => n[0])
+                      .join("")
+                      .toUpperCase()}
+                  </AvatarFallback>
+                </Avatar>
+                <div className="ml-4 space-y-1">
+                  <p className="text-sm font-medium leading-none">
+                    {sale.customer}
+                  </p>
+                  <p className="text-sm text-muted-foreground">
+                    Sold by: {sale.salesmanName}
+                  </p>
                 </div>
-              );
-            })}
+                <div className="ml-auto font-medium font-headline">
+                  +{currencySymbol}{sale.totalAmount.toFixed(2)}
+                </div>
+              </div>
+            ))}
           </div>
         )}
       </CardContent>
