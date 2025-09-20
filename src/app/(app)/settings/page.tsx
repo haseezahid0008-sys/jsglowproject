@@ -137,73 +137,76 @@ export default function SettingsPage() {
           </CardContent>
         </Card>
 
-        <Card>
-          <CardHeader>
-            <CardTitle>Branding &amp; Localization</CardTitle>
-            <CardDescription>
-              Manage your application's branding and currency.
-            </CardDescription>
-          </CardHeader>
-          <CardContent className="space-y-6">
-            <div className="space-y-2">
-              <Label htmlFor="appName">Application Name</Label>
-              <Input
-                id="appName"
-                name="appName"
-                value={settings.appName}
-                onChange={handleInputChange}
-                placeholder="e.g., SalesFlow"
-              />
-            </div>
-            <div className="space-y-2">
-              <Label htmlFor="logoUrl">Logo URL</Label>
-              <Input
-                id="logoUrl"
-                name="logoUrl"
-                value={settings.logoUrl}
-                onChange={handleInputChange}
-                placeholder="https://example.com/logo.png"
-              />
-               <p className="text-sm text-muted-foreground">
-                Your logo will be displayed in the sidebar. Recommended size: 32x32 pixels.
-              </p>
-            </div>
-            <div className="space-y-2">
-              <Label htmlFor="faviconUrl">Favicon URL</Label>
-              <Input
-                id="faviconUrl"
-                name="faviconUrl"
-                value={settings.faviconUrl}
-                onChange={handleInputChange}
-                placeholder="https://example.com/favicon.ico"
-              />
-              <p className="text-sm text-muted-foreground">
-                The icon that appears in the browser tab.
-              </p>
-            </div>
-             <div className="space-y-2">
-                <Label htmlFor="currency">Currency</Label>
-                <Select value={settings.currency} onValueChange={handleCurrencyChange}>
-                  <SelectTrigger>
-                    <SelectValue placeholder="Select a currency" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {currencies.map((currency) => (
-                      <SelectItem key={currency.code} value={currency.code}>
-                        {currency.name} ({currency.symbol})
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-                 <p className="text-sm text-muted-foreground">
-                  Choose the currency to be used across the application.
+        {(role === 'admin' || role === 'manager') && (
+            <Card>
+            <CardHeader>
+                <CardTitle>Branding &amp; Localization</CardTitle>
+                <CardDescription>
+                Manage your application's branding and currency.
+                </CardDescription>
+            </CardHeader>
+            <CardContent className="space-y-6">
+                <div className="space-y-2">
+                <Label htmlFor="appName">Application Name</Label>
+                <Input
+                    id="appName"
+                    name="appName"
+                    value={settings.appName}
+                    onChange={handleInputChange}
+                    placeholder="e.g., SalesFlow"
+                />
+                </div>
+                <div className="space-y-2">
+                <Label htmlFor="logoUrl">Logo URL</Label>
+                <Input
+                    id="logoUrl"
+                    name="logoUrl"
+                    value={settings.logoUrl}
+                    onChange={handleInputChange}
+                    placeholder="https://example.com/logo.png"
+                />
+                <p className="text-sm text-muted-foreground">
+                    Your logo will be displayed in the sidebar. Recommended size: 32x32 pixels.
                 </p>
-              </div>
-            <Button onClick={handleSave} disabled={loading}>
-              {loading ? "Saving..." : "Save Settings"}
-            </Button>
-          </CardContent>
-        </Card>
+                </div>
+                <div className="space-y-2">
+                <Label htmlFor="faviconUrl">Favicon URL</Label>
+                <Input
+                    id="faviconUrl"
+                    name="faviconUrl"
+                    value={settings.faviconUrl}
+                    onChange={handleInputChange}
+                    placeholder="https://example.com/favicon.ico"
+                />
+                <p className="text-sm text-muted-foreground">
+                    The icon that appears in the browser tab.
+                </p>
+                </div>
+                <div className="space-y-2">
+                    <Label htmlFor="currency">Currency</Label>
+                    <Select value={settings.currency} onValueChange={handleCurrencyChange}>
+                    <SelectTrigger>
+                        <SelectValue placeholder="Select a currency" />
+                    </SelectTrigger>
+                    <SelectContent>
+                        {currencies.map((currency) => (
+                        <SelectItem key={currency.code} value={currency.code}>
+                            {currency.name} ({currency.symbol})
+                        </SelectItem>
+                        ))}
+                    </SelectContent>
+                    </Select>
+                    <p className="text-sm text-muted-foreground">
+                    Choose the currency to be used across the application.
+                    </p>
+                </div>
+                <Button onClick={handleSave} disabled={loading}>
+                {loading ? "Saving..." : "Save Settings"}
+                </Button>
+            </CardContent>
+            </Card>
+        )}
+
 
         {role === 'admin' && (
            <Card>
