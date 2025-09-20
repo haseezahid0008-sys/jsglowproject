@@ -28,6 +28,7 @@ import { useAuthState } from "react-firebase-hooks/auth";
 import { auth, db } from "@/lib/firebase";
 import { doc, getDoc } from "firebase/firestore";
 import { useState, useEffect } from "react";
+import { Skeleton } from "@/components/ui/skeleton";
 
 type UserRole = "admin" | "manager" | "cashier" | "salesman" | "worker";
 
@@ -90,18 +91,27 @@ export function AppSidebar() {
   const { settings, loading: settingsLoading } = useAppSettings();
   const [user, authLoading] = useAuthState(auth);
   const [role, setRole] = useState<UserRole | null>(null);
+  const [roleLoading, setRoleLoading] = useState(true);
 
   useEffect(() => {
     const fetchUserRole = async () => {
       if (user) {
-        const userDoc = await getDoc(doc(db, "users", user.uid));
-        if (userDoc.exists()) {
-          setRole(userDoc.data().role as UserRole);
+        try {
+          const userDoc = await getDoc(doc(db, "users", user.uid));
+          if (userDoc.exists()) {
+            setRole(userDoc.data().role as UserRole);
+          }
+        } catch (error) {
+            console.error("Error fetching user role: ", error);
+        } finally {
+            setRoleLoading(false);
         }
+      } else if (!authLoading) {
+        setRoleLoading(false);
       }
     };
     fetchUserRole();
-  }, [user]);
+  }, [user, authLoading]);
 
   const menuItems = allMenuItems.filter(item => role && item.roles.includes(role));
   const filteredSecondaryMenuItems = secondaryMenuItems.filter(item => role && item.roles.includes(role));
@@ -132,15 +142,14 @@ export function AppSidebar() {
       </SidebarHeader>
       <SidebarContent className="p-2 flex flex-col justify-between">
         <SidebarMenu>
-          {(authLoading || !role) ? (
-            Array.from({length: 5}).map((_, i) => (
-               <SidebarMenuItem key={i}>
-                <div className="flex items-center gap-2 p-2">
-                    <div className="h-4 w-4 bg-muted rounded animate-pulse" />
-                    <div className="h-4 w-24 bg-muted rounded animate-pulse group-data-[collapsible=icon]:hidden" />
-                </div>
-               </SidebarMenuItem>
-            ))
+          {(authLoading || roleLoading) ? (
+            <div className="flex flex-col gap-2 mt-2">
+                <Skeleton className="h-8" />
+                <Skeleton className="h-8" />
+                <Skeleton className="h-8" />
+                <Skeleton className="h-8" />
+                <Skeleton className="h-8" />
+            </div>
           ) : (menuItems.map((item) => (
             <SidebarMenuItem key={item.href}>
               <SidebarMenuButton
