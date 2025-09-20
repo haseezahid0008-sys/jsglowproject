@@ -2,7 +2,8 @@
 "use client";
 
 import { useState, useEffect } from "react";
-import { DollarSign, Package, ShoppingCart, MapPin, Briefcase } from "lucide-react";
+import Link from "next/link";
+import { DollarSign, Package, ShoppingCart, MapPin, Briefcase, Warehouse } from "lucide-react";
 import { StatsCard } from "@/components/dashboard/stats-card";
 import { SalesChart } from "@/components/dashboard/sales-chart";
 import { RecentSales } from "@/components/dashboard/recent-sales";
@@ -11,7 +12,7 @@ import { getCurrencySymbol } from "@/lib/currencies";
 import { auth, db } from "@/lib/firebase";
 import { doc, getDoc } from "firebase/firestore";
 import { useAuthState } from "react-firebase-hooks/auth";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import type { User } from "@/lib/data";
 
@@ -94,6 +95,30 @@ const SalesmanDashboard = () => {
   )
 }
 
+const WorkerDashboard = () => {
+    return (
+        <div className="flex flex-col gap-8">
+            <h1 className="text-3xl font-bold font-headline">Worker Dashboard</h1>
+            <Card className="flex flex-col items-center justify-center text-center p-8 md:p-16">
+                <CardHeader>
+                    <div className="mx-auto bg-muted rounded-full p-4 w-fit">
+                        <Warehouse className="h-12 w-12 text-muted-foreground" />
+                    </div>
+                    <CardTitle className="mt-4 font-headline">Welcome, Worker!</CardTitle>
+                </CardHeader>
+                <CardContent>
+                    <p className="text-muted-foreground max-w-md">
+                        Your main job is to manage the inventory. You can view and update stock from the Inventory page.
+                    </p>
+                    <Link href="/inventory" className="text-primary underline mt-4 inline-block">
+                        Go to Inventory
+                    </Link>
+                </CardContent>
+            </Card>
+        </div>
+    )
+}
+
 
 export default function DashboardPage() {
   const { settings } = useAppSettings();
@@ -155,7 +180,11 @@ export default function DashboardPage() {
     return <SalesmanDashboard />;
   }
 
-  // Admin, Manager, Cashier, Worker Dashboard
+  if (role === 'worker') {
+    return <WorkerDashboard />;
+  }
+
+  // Admin, Manager, Cashier Dashboard
   if (role) {
       return (
         <div className="flex flex-col gap-8">
