@@ -120,7 +120,7 @@ export default function SalesRecordsPage() {
                 </TableRow>
               ) : (
                 sales.map((sale) => (
-                  <Collapsible asChild key={sale.id}>
+                  <Collapsible key={sale.id} asChild>
                     <>
                       <TableRow>
                         <TableCell>{formatDate(sale.date)}</TableCell>
