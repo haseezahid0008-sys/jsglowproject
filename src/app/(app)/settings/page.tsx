@@ -11,12 +11,14 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { useToast } from "@/hooks/use-toast";
 import { Moon, Sun } from "lucide-react";
-import { Separator } from "@/components/ui/separator";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { currencies } from "@/lib/currencies";
 
 export type AppSettings = {
   appName: string;
   logoUrl: string;
   faviconUrl: string;
+  currency: string;
 };
 
 export default function SettingsPage() {
@@ -26,6 +28,7 @@ export default function SettingsPage() {
     appName: "SalesFlow",
     logoUrl: "",
     faviconUrl: "",
+    currency: "USD",
   });
   const [loading, setLoading] = useState(false);
   const [mounted, setMounted] = useState(false);
@@ -45,6 +48,10 @@ export default function SettingsPage() {
   const handleInputChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const { name, value } = e.target;
     setSettings((prev) => ({ ...prev, [name]: value }));
+  };
+  
+  const handleCurrencyChange = (value: string) => {
+    setSettings((prev) => ({ ...prev, currency: value }));
   };
 
   const handleSave = async () => {
@@ -101,9 +108,9 @@ export default function SettingsPage() {
 
         <Card>
           <CardHeader>
-            <CardTitle>Branding</CardTitle>
+            <CardTitle>Branding &amp; Localization</CardTitle>
             <CardDescription>
-              Manage your application's branding details.
+              Manage your application's branding and currency.
             </CardDescription>
           </CardHeader>
           <CardContent className="space-y-6">
@@ -143,8 +150,26 @@ export default function SettingsPage() {
                 The icon that appears in the browser tab.
               </p>
             </div>
+             <div className="space-y-2">
+                <Label htmlFor="currency">Currency</Label>
+                <Select value={settings.currency} onValueChange={handleCurrencyChange}>
+                  <SelectTrigger>
+                    <SelectValue placeholder="Select a currency" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {currencies.map((currency) => (
+                      <SelectItem key={currency.code} value={currency.code}>
+                        {currency.name} ({currency.symbol})
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+                 <p className="text-sm text-muted-foreground">
+                  Choose the currency to be used across the application.
+                </p>
+              </div>
             <Button onClick={handleSave} disabled={loading}>
-              {loading ? "Saving..." : "Save Branding"}
+              {loading ? "Saving..." : "Save Settings"}
             </Button>
           </CardContent>
         </Card>

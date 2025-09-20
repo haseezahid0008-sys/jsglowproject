@@ -19,6 +19,7 @@ export function AppSettingsProvider({ children }: { children: React.ReactNode })
     appName: 'SalesFlow',
     logoUrl: '',
     faviconUrl: '',
+    currency: 'USD',
   });
   const [loading, setLoading] = useState(true);
   

@@ -48,6 +48,8 @@ import { Label } from "@/components/ui/label";
 import { useToast } from "@/hooks/use-toast";
 import { cn } from "@/lib/utils";
 import { format } from "date-fns";
+import { useAppSettings } from "@/components/app-settings-provider";
+import { getCurrencySymbol } from "@/lib/currencies";
 
 type Product = {
   id: string;
@@ -66,6 +68,9 @@ export default function InventoryPage() {
   const [currentProduct, setCurrentProduct] = useState<Product | null>(null);
   const [expiryDate, setExpiryDate] = useState<Date | undefined>();
   const { toast } = useToast();
+  const { settings } = useAppSettings();
+  const currencySymbol = getCurrencySymbol(settings.currency);
+
 
   const fetchProducts = async () => {
     setLoading(true);
@@ -208,10 +213,10 @@ export default function InventoryPage() {
                       {product.expiryDate ? format(new Date(product.expiryDate), "dd/MM/yyyy") : 'N/A'}
                     </TableCell>
                     <TableCell className="text-right">
-                      ${product.costPrice.toFixed(2)}
+                      {currencySymbol}{product.costPrice.toFixed(2)}
                     </TableCell>
                     <TableCell className="text-right">
-                      ${product.salePrice.toFixed(2)}
+                      {currencySymbol}{product.salePrice.toFixed(2)}
                     </TableCell>
                     <TableCell className="text-right">
                       <DropdownMenu>
@@ -326,5 +331,3 @@ export default function InventoryPage() {
     </div>
   );
 }
-
-    
