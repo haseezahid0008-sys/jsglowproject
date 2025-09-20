@@ -241,7 +241,7 @@ export default function InventoryPage() {
                           </DropdownMenuItem>
                         </DropdownMenuContent>
                       </DropdownMenu>
-                    </TableCell>
+                    </TableCell>                  
                   </TableRow>
                 ))
               )}
