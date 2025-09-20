@@ -54,7 +54,7 @@ const allMenuItems = [
     roles: ["admin", "manager"],
   },
   {
-    href: "/salesman-plans",
+    href: "/sales-plans",
     label: "Salesman Plans",
     icon: ClipboardList,
     roles: ["admin", "manager"],
