@@ -16,6 +16,7 @@ import {
   Receipt,
   FileText,
   Warehouse,
+  Settings,
 } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
@@ -53,6 +54,14 @@ const menuItems = [
   },
 ];
 
+const secondaryMenuItems = [
+    {
+    href: "/settings",
+    label: "Settings",
+    icon: Settings,
+  },
+]
+
 export function AppSidebar() {
   const pathname = usePathname();
 
@@ -66,9 +75,25 @@ export function AppSidebar() {
           </span>
         </Link>
       </SidebarHeader>
-      <SidebarContent className="p-2">
+      <SidebarContent className="p-2 flex flex-col justify-between">
         <SidebarMenu>
           {menuItems.map((item) => (
+            <SidebarMenuItem key={item.href}>
+              <SidebarMenuButton
+                asChild
+                isActive={pathname === item.href}
+                tooltip={{ children: item.label, className: "font-body" }}
+              >
+                <Link href={item.href}>
+                  <item.icon />
+                  <span>{item.label}</span>
+                </Link>
+              </SidebarMenuButton>
+            </SidebarMenuItem>
+          ))}
+        </SidebarMenu>
+         <SidebarMenu>
+          {secondaryMenuItems.map((item) => (
             <SidebarMenuItem key={item.href}>
               <SidebarMenuButton
                 asChild
