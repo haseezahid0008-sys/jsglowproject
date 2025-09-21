@@ -6,8 +6,6 @@ import { collection, query, where, getDocs, Timestamp } from "firebase/firestore
 import { z } from "zod";
 import type { Sale, User, Expense } from "@/lib/data";
 import { getDoc, doc } from "firebase/firestore";
-import { format } from "date-fns";
-
 
 const ReportFormSchema = z.object({
   startDate: z.string().min(1, "Start date is required."),
@@ -153,8 +151,9 @@ export async function generateExpenseReport(
   
   const { startDate, endDate } = parsed.data;
   
-  const formattedStartDate = format(new Date(startDate), "yyyy-MM-dd");
-  const formattedEndDate = format(new Date(endDate), "yyyy-MM-dd");
+  // Convert dates to yyyy-MM-dd format for string comparison in Firestore
+  const formattedStartDate = new Date(startDate).toISOString().split('T')[0];
+  const formattedEndDate = new Date(endDate).toISOString().split('T')[0];
 
   try {
     const expensesQuery = query(
