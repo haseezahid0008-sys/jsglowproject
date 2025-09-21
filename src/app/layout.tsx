@@ -5,7 +5,7 @@ import { ThemeProvider } from "@/components/theme-provider";
 import { AppSettingsProvider } from "@/components/app-settings-provider";
 
 export const metadata: Metadata = {
-  title: "SalesFlow",
+  title: "JS Glow",
   description: "SaaS Web App for Sales, Inventory, and Expense Management",
 };
 

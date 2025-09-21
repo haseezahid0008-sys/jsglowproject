@@ -1,6 +1,6 @@
-# SalesFlow - Comprehensive Sales & Management SaaS
+# JS Glow - Comprehensive Sales & Management SaaS
 
-SalesFlow is a powerful, role-based SaaS application built with Next.js and Firebase, designed to streamline sales, inventory, and expense management for your business. It provides different interfaces and functionalities based on user roles, ensuring that each team member has access to exactly what they need.
+JS Glow is a powerful, role-based SaaS application built with Next.js and Firebase, designed to streamline sales, inventory, and expense management for your business. It provides different interfaces and functionalities based on user roles, ensuring that each team member has access to exactly what they need.
 
 ## Key Features
 

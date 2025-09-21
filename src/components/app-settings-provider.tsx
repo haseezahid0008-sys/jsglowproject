@@ -16,7 +16,7 @@ const AppSettingsContext = createContext<AppSettingsContextType | undefined>(und
 
 export function AppSettingsProvider({ children }: { children: React.ReactNode }) {
   const [settings, setSettings] = useState<AppSettings>({
-    appName: 'SalesFlow',
+    appName: 'JS Glow',
     logoUrl: '',
     faviconUrl: '',
     currency: 'USD',

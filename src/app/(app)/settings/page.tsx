@@ -33,7 +33,7 @@ export default function SettingsPage() {
   const [role, setRole] = useState<string | null>(null);
   const [roleLoading, setRoleLoading] = useState(true);
   const [settings, setSettings] = useState<AppSettings>({
-    appName: "SalesFlow",
+    appName: "JS Glow",
     logoUrl: "",
     faviconUrl: "",
     currency: "USD",
@@ -153,7 +153,7 @@ export default function SettingsPage() {
                     name="appName"
                     value={settings.appName}
                     onChange={handleInputChange}
-                    placeholder="e.g., SalesFlow"
+                    placeholder="e.g., JS Glow"
                 />
                 </div>
                 <div className="space-y-2">
