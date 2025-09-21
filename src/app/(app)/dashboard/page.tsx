@@ -277,29 +277,31 @@ const WorkerDashboard = () => {
 
         setIsSubmitting(true);
         try {
+            const isTaskDone = progress.trim().toLowerCase() === 'done';
+            const finalProgress = isTaskDone ? 'Done' : progress;
             const taskDocRef = doc(db, "worker_tasks", user.uid);
             await setDoc(taskDocRef, {
                 ...task,
-                progress: progress,
+                progress: finalProgress,
                 updatedAt: serverTimestamp()
             }, { merge: true });
             
             toast({ title: "Success", description: "Your progress has been updated." });
 
-            // Check if progress is "done"
-            if (progress.trim().toLowerCase() === 'done') {
+            if (isTaskDone) {
                 // Move to history
                 await addDoc(collection(db, "worker_task_history"), {
                     workerId: user.uid,
                     task: task.task,
                     completedAt: serverTimestamp()
                 });
+                
+                // Fetch the updated task to show 'Done' status correctly
+                const taskDoc = await getDoc(taskDocRef);
+                if (taskDoc.exists()) {
+                    setTask(taskDoc.data() as WorkerTask);
+                }
 
-                // Delete from active tasks
-                await deleteDoc(taskDocRef);
-
-                setTask(null);
-                setProgress("");
                 toast({ title: "Task Completed!", description: "Great job! Your task has been moved to history." });
             }
 
@@ -359,12 +361,16 @@ const WorkerDashboard = () => {
                                     value={progress}
                                     onChange={(e) => setProgress(e.target.value)}
                                     placeholder="e.g., 40 boxes packed. Type 'Done' to complete."
+                                    disabled={task.progress?.toLowerCase() === 'done'}
                                 />
                                 <p className="text-sm text-muted-foreground">
-                                    Let your manager know how much work you've completed.
+                                    {task.progress?.toLowerCase() === 'done' 
+                                        ? "This task is completed. A new task will be assigned by your manager." 
+                                        : "Let your manager know how much work you've completed."
+                                    }
                                 </p>
                             </div>
-                            <Button type="submit" disabled={isSubmitting}>
+                             <Button type="submit" disabled={isSubmitting || task.progress?.toLowerCase() === 'done'}>
                                 {isSubmitting ? "Updating..." : "Update Progress"}
                             </Button>
                         </form>
