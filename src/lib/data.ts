@@ -28,7 +28,7 @@ export type Sale = {
     products: SaleProduct[];
     discount?: number;
     totalAmount: number;
-    createdAt: { seconds: number; nanoseconds: number; };
+    createdAt: { seconds: number; nanoseconds: number; } | string;
 };
 
 export type Expense = {
@@ -37,6 +37,7 @@ export type Expense = {
   description: string;
   amount: number;
   date: string;
+  createdAt: { seconds: number; nanoseconds: number; } | string;
 };
 
 

@@ -12,7 +12,6 @@ import {
 import {
   LayoutGrid,
   DollarSign,
-  ShieldAlert,
   Boxes,
   Receipt,
   FileText,
@@ -76,12 +75,6 @@ const allMenuItems = [
     href: "/worker-progress",
     label: "Worker Progress",
     icon: BarChartHorizontalBig,
-    roles: ["admin", "manager"],
-  },
-  {
-    href: "/anomaly-detection",
-    label: "Anomaly Detection",
-    icon: ShieldAlert,
     roles: ["admin", "manager"],
   },
   {
