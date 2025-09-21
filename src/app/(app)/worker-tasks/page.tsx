@@ -33,6 +33,10 @@ import { useState, useEffect } from "react";
 import { collection, getDocs, query, where, doc, setDoc, getDoc } from "firebase/firestore";
 import { db } from "@/lib/firebase";
 import type { User } from "@/lib/data";
+import { Input } from "@/components/ui/input";
+import { Sparkles, Loader2 } from "lucide-react";
+import { generateTaskDescription } from "@/ai/flows/generate-task-description";
+
 
 const workerTaskSchema = z.object({
   workerId: z.string().min(1, "Worker is required."),
@@ -46,6 +50,8 @@ export default function WorkerTasksPage() {
   const [workers, setWorkers] = useState<User[]>([]);
   const [tasks, setTasks] = useState<{ [key: string]: Partial<WorkerTaskFormValues> }>({});
   const [loading, setLoading] = useState(false);
+  const [aiPrompt, setAiPrompt] = useState("");
+  const [isGenerating, setIsGenerating] = useState(false);
 
   const form = useForm<WorkerTaskFormValues>({
     resolver: zodResolver(workerTaskSchema),
@@ -110,6 +116,23 @@ export default function WorkerTasksPage() {
     setLoading(false);
   }
 
+  const handleGenerateTask = async () => {
+    if(!aiPrompt) {
+      toast({ title: "Prompt is empty", description: "Please enter some keywords to generate a task.", variant: "destructive" });
+      return;
+    }
+    setIsGenerating(true);
+    try {
+      const result = await generateTaskDescription({ prompt: aiPrompt });
+      form.setValue("task", result.taskDescription);
+      toast({ title: "Task Generated", description: "AI has generated the task description." });
+    } catch (error) {
+      console.error("Error generating task:", error);
+      toast({ title: "AI Error", description: "Failed to generate task from prompt.", variant: "destructive" });
+    }
+    setIsGenerating(false);
+  }
+
   return (
     <div className="max-w-2xl mx-auto">
       <h1 className="text-3xl font-bold mb-8 font-headline">Worker Daily Tasks</h1>
@@ -153,6 +176,25 @@ export default function WorkerTasksPage() {
                   </FormItem>
                 )}
               />
+
+              <div className="space-y-2">
+                <FormLabel>AI Task Generator</FormLabel>
+                <div className="flex gap-2">
+                  <Input 
+                    placeholder="e.g., 50 soap, 20 bleach" 
+                    value={aiPrompt}
+                    onChange={(e) => setAiPrompt(e.target.value)}
+                  />
+                  <Button type="button" onClick={handleGenerateTask} disabled={isGenerating}>
+                    {isGenerating ? <Loader2 className="h-4 w-4 animate-spin" /> : <Sparkles className="h-4 w-4" />}
+                    <span className="ml-2 hidden sm:inline">Generate with AI</span>
+                  </Button>
+                </div>
+                 <p className="text-sm text-muted-foreground">
+                    Enter keywords and let AI create a detailed task description.
+                </p>
+              </div>
+
               <FormField
                 control={form.control}
                 name="task"
@@ -163,6 +205,7 @@ export default function WorkerTasksPage() {
                       <Textarea
                         placeholder="e.g., Pack 50 boxes of soap and 20 boxes of bleach..."
                         {...field}
+                        rows={5}
                       />
                     </FormControl>
                     <FormMessage />
