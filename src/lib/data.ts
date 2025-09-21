@@ -99,6 +99,7 @@ export type SalesmanPlan = {
 export type WorkerTask = {
     task: string;
     progress?: string;
+    assignedAt?: { seconds: number; nanoseconds: number; } | Date;
     updatedAt?: { seconds: number; nanoseconds: number; } | Date;
 };
 

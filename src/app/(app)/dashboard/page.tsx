@@ -3,7 +3,7 @@
 
 import { useState, useEffect } from "react";
 import Link from "next/link";
-import { DollarSign, Package, ShoppingCart, MapPin, Briefcase, Warehouse, ClipboardCheck, CheckSquare, Sparkles, TrendingUp, TrendingDown } from "lucide-react";
+import { DollarSign, Package, ShoppingCart, MapPin, Briefcase, Warehouse, ClipboardCheck, CheckSquare, Sparkles, TrendingUp, TrendingDown, Clock } from "lucide-react";
 import { StatsCard } from "@/components/dashboard/stats-card";
 import { SalesChart } from "@/components/dashboard/sales-chart";
 import { RecentSales } from "@/components/dashboard/recent-sales";
@@ -20,6 +20,7 @@ import { Input } from "@/components/ui/input";
 import { useToast } from "@/hooks/use-toast";
 import { analyzeFinancialHealth, FinancialHealthOutput } from "@/ai/flows/financial-health-analysis";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
+import { format } from "date-fns";
 
 
 const AIFinancialSummary = () => {
@@ -309,6 +310,12 @@ const WorkerDashboard = () => {
             setIsSubmitting(false);
         }
     };
+    
+    const formatTaskDate = (date: any) => {
+        if (!date) return null;
+        const d = date.toDate ? date.toDate() : new Date(date);
+        return format(d, "dd MMM, yyyy 'at' hh:mm a");
+    }
 
 
     if (loading) {
@@ -331,8 +338,13 @@ const WorkerDashboard = () => {
                         <div className="flex items-start p-4 border rounded-lg bg-muted/20">
                             <ClipboardCheck className="h-6 w-6 mr-4 mt-1 text-primary"/>
                             <div>
-                                <p className="text-sm text-muted-foreground">Your assigned task is:</p>
                                 <p className="text-lg font-semibold">{task.task}</p>
+                                {task.assignedAt && (
+                                    <p className="text-xs text-muted-foreground flex items-center gap-1 mt-1">
+                                        <Clock className="h-3 w-3" />
+                                        Assigned on: {formatTaskDate(task.assignedAt)}
+                                    </p>
+                                )}
                             </div>
                         </div>
 

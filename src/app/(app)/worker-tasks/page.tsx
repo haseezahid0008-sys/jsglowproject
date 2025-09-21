@@ -29,7 +29,7 @@ import {
 import { Textarea } from "@/components/ui/textarea";
 import { useToast } from "@/hooks/use-toast";
 import { useState, useEffect } from "react";
-import { collection, getDocs, query, where, doc, setDoc, getDoc } from "firebase/firestore";
+import { collection, getDocs, query, where, doc, setDoc, getDoc, serverTimestamp } from "firebase/firestore";
 import { db } from "@/lib/firebase";
 import type { User } from "@/lib/data";
 import { Input } from "@/components/ui/input";
@@ -100,7 +100,9 @@ export default function WorkerTasksPage() {
     try {
       await setDoc(doc(db, "worker_tasks", data.workerId), {
         task: data.task,
-      });
+        assignedAt: serverTimestamp(),
+        progress: "" // Reset progress when assigning a new task
+      }, { merge: true });
       toast({
         title: "Task Assigned",
         description: "The task has been successfully assigned to the worker.",
