@@ -2,7 +2,7 @@
 "use client";
 
 import { useState, useEffect } from "react";
-import { useTheme } from "next-themes";
+import { useTheme } from "next-theses";
 import { doc, getDoc, setDoc } from "firebase/firestore";
 import { auth, db } from "@/lib/firebase";
 import { Button } from "@/components/ui/button";
@@ -10,13 +10,16 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { useToast } from "@/hooks/use-toast";
-import { Moon, Sun, UserPlus } from "lucide-react";
+import { Moon, Sun, UserPlus, Trash2, DatabaseZap } from "lucide-react";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { currencies } from "@/lib/currencies";
 import { Switch } from "@/components/ui/switch";
 import { useAuthState } from "react-firebase-hooks/auth";
 import type { User } from "@/lib/data";
-
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogFooter, DialogClose } from "@/components/ui/dialog";
+import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from "@/components/ui/alert-dialog";
+import { Checkbox } from "@/components/ui/checkbox";
+import { resetData } from "./actions";
 
 export type AppSettings = {
   appName: string;
@@ -28,6 +31,17 @@ export type AppSettings = {
   currency: string;
   signupVisible: boolean;
 };
+
+const dataResetOptions = [
+  { id: "customers", label: "Customers" },
+  { id: "sales", label: "Sales Records" },
+  { id: "products", label: "Inventory (Products)" },
+  { id: "expenses", label: "Expenses" },
+  { id: "salesman_plans", label: "Salesman Plans" },
+  { id: "worker_tasks", label: "Worker Tasks & Progress" },
+  { id: "history", label: "All History (Tasks & Plans)" },
+];
+
 
 export default function SettingsPage() {
   const { setTheme, theme } = useTheme();
@@ -47,6 +61,9 @@ export default function SettingsPage() {
   });
   const [loading, setLoading] = useState(false);
   const [mounted, setMounted] = useState(false);
+  const [isResetDialogOpen, setIsResetDialogOpen] = useState(false);
+  const [selectedDataToReset, setSelectedDataToReset] = useState<string[]>([]);
+  const [isResetting, setIsResetting] = useState(false);
 
   useEffect(() => {
     setMounted(true);
@@ -55,7 +72,6 @@ export default function SettingsPage() {
       const settingsDocRef = doc(db, "settings", "app");
       const settingsSnap = await getDoc(settingsDocRef);
       if (settingsSnap.exists()) {
-        // Ensure all fields are present, providing defaults if not
         const data = settingsSnap.data();
         setSettings({
             appName: "JS Glow",
@@ -106,12 +122,11 @@ export default function SettingsPage() {
   const handleSave = async () => {
     setLoading(true);
     try {
-      await setDoc(doc(db, "settings", "app"), settings);
+      await setDoc(doc(db, "settings", "app"), settings, { merge: true });
       toast({
         title: "Success",
         description: "Settings saved successfully.",
       });
-      // Force a reload to apply new favicon if it changed
       if (document.querySelector<HTMLLinkElement>("link[rel='icon']")?.href !== settings.faviconUrl) {
         window.location.reload();
       }
@@ -125,6 +140,31 @@ export default function SettingsPage() {
     setLoading(false);
   };
   
+  const handleDataResetSelection = (id: string, checked: boolean) => {
+    setSelectedDataToReset(prev => 
+      checked ? [...prev, id] : prev.filter(item => item !== id)
+    );
+  };
+
+  const handleResetData = async () => {
+    if (selectedDataToReset.length === 0) {
+      toast({ title: "No data selected", description: "Please select at least one data category to reset.", variant: "destructive" });
+      return;
+    }
+    setIsResetting(true);
+    try {
+      await resetData(selectedDataToReset);
+      toast({ title: "Success", description: "Selected data has been reset successfully." });
+      setIsResetDialogOpen(false);
+      setSelectedDataToReset([]);
+      // You might want to reload the app or parts of it after a reset
+      window.location.reload();
+    } catch (error) {
+      toast({ title: "Error", description: "Failed to reset data. You may not have the required permissions.", variant: "destructive" });
+    }
+    setIsResetting(false);
+  };
+
   if (!mounted || authLoading || roleLoading) {
     return null; // or a skeleton loader
   }
@@ -249,7 +289,7 @@ export default function SettingsPage() {
                     </p>
                 </div>
                 <Button onClick={handleSave} disabled={loading}>
-                {loading ? "Saving..." : "Save Settings"}
+                {loading ? "Saving..." : "Save Branding"}
                 </Button>
             </CardContent>
             </Card>
@@ -284,7 +324,74 @@ export default function SettingsPage() {
             </CardContent>
            </Card>
         )}
+        
+        {role === 'admin' && (
+           <Card>
+            <CardHeader>
+                <CardTitle className="text-destructive">Data Management</CardTitle>
+                <CardDescription>Permanently delete application data. This is useful for clearing test data.</CardDescription>
+            </CardHeader>
+            <CardContent>
+                 <Button variant="destructive" onClick={() => setIsResetDialogOpen(true)}>
+                    <Trash2 className="mr-2" />
+                    Reset Application Data
+                 </Button>
+            </CardContent>
+           </Card>
+        )}
       </div>
+
+       <Dialog open={isResetDialogOpen} onOpenChange={setIsResetDialogOpen}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2"><DatabaseZap/> Select Data to Reset</DialogTitle>
+            <DialogDescription>
+              Check the boxes for the data you want to permanently delete. This action cannot be undone.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="grid gap-4 py-4">
+            {dataResetOptions.map(option => (
+              <div key={option.id} className="flex items-center space-x-2">
+                <Checkbox
+                  id={option.id}
+                  onCheckedChange={(checked) => handleDataResetSelection(option.id, !!checked)}
+                  checked={selectedDataToReset.includes(option.id)}
+                />
+                <label htmlFor={option.id} className="text-sm font-medium leading-none peer-disabled:cursor-not-allowed peer-disabled:opacity-70">
+                  {option.label}
+                </label>
+              </div>
+            ))}
+          </div>
+          <DialogFooter>
+            <DialogClose asChild>
+              <Button variant="outline">Cancel</Button>
+            </DialogClose>
+            <AlertDialog>
+              <AlertDialogTrigger asChild>
+                <Button variant="destructive" disabled={selectedDataToReset.length === 0 || isResetting}>
+                    {isResetting ? "Resetting..." : `Reset ${selectedDataToReset.length} Selected` }
+                </Button>
+              </AlertDialogTrigger>
+              <AlertDialogContent>
+                <AlertDialogHeader>
+                  <AlertDialogTitle>Are you absolutely sure?</AlertDialogTitle>
+                  <AlertDialogDescription>
+                    This action is permanent and cannot be undone. You are about to delete all selected data from the database.
+                  </AlertDialogDescription>
+                </AlertDialogHeader>
+                <AlertDialogFooter>
+                  <AlertDialogCancel>Cancel</AlertDialogCancel>
+                  <AlertDialogAction onClick={handleResetData} className="bg-destructive hover:bg-destructive/90">
+                    Yes, Delete Data
+                  </AlertDialogAction>
+                </AlertDialogFooter>
+              </AlertDialogContent>
+            </AlertDialog>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
     </div>
   );
 }

@@ -22,7 +22,9 @@ import {
   ClipboardPen,
   BarChartHorizontalBig,
   Users,
-  History
+  History,
+  DatabaseZap,
+  AlertTriangle
 } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
@@ -119,7 +121,7 @@ const allMenuItems = [
   {
     href: "/anomaly-detection",
     label: "Anomaly Detection",
-    icon: Users,
+    icon: AlertTriangle,
     roles: ["admin", "manager"],
   }
 ];
@@ -129,7 +131,7 @@ const secondaryMenuItems = [
     href: "/settings",
     label: "Settings",
     icon: Settings,
-    roles: ["admin"],
+    roles: ["admin", "manager"],
   },
 ]
 
@@ -164,7 +166,7 @@ export function AppSidebar() {
   const menuItems = allMenuItems.filter(item => role && item.roles.includes(role));
   const filteredSecondaryMenuItems = secondaryMenuItems.filter(item => role && item.roles.includes(role));
   
-  const logoUrl = theme === 'dark' ? settings.logoUrlDark : settings.logoUrlLight;
+  const logoUrl = theme === 'dark' ? settings.logoUrlDark || settings.logoUrlLight : settings.logoUrlLight;
 
   return (
     <Sidebar collapsible="icon" variant="sidebar" side="left">
