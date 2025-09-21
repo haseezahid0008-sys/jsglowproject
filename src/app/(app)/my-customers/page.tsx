@@ -490,8 +490,8 @@ export default function MyCustomersPage() {
       
        {/* Add Customer Dialog */}
       <Dialog open={isAddCustomerDialogOpen} onOpenChange={setIsAddCustomerDialogOpen}>
-        <form onSubmit={handleAddCustomer}>
-            <DialogContent>
+        <DialogContent>
+            <form onSubmit={handleAddCustomer}>
                 <DialogHeader>
                     <DialogTitle>Add New Customer</DialogTitle>
                     <DialogDescription>
@@ -516,15 +516,15 @@ export default function MyCustomersPage() {
                     <DialogClose asChild><Button type="button" variant="outline">Cancel</Button></DialogClose>
                     <Button type="submit">Save Customer</Button>
                 </DialogFooter>
-            </DialogContent>
-        </form>
+            </form>
+        </DialogContent>
       </Dialog>
       
       {/* Edit Customer Dialog */}
       {editingCustomer && (
         <Dialog open={isEditCustomerDialogOpen} onOpenChange={setIsEditCustomerDialogOpen}>
-            <form onSubmit={handleUpdateCustomer}>
-                <DialogContent>
+            <DialogContent>
+                <form onSubmit={handleUpdateCustomer}>
                     <DialogHeader>
                         <DialogTitle>Edit Customer</DialogTitle>
                         <DialogDescription>Update the details for {editingCustomer.name}.</DialogDescription>
@@ -547,8 +547,8 @@ export default function MyCustomersPage() {
                         <DialogClose asChild><Button type="button" variant="outline">Cancel</Button></DialogClose>
                         <Button type="submit">Save Changes</Button>
                     </DialogFooter>
-                </DialogContent>
-            </form>
+                </form>
+            </DialogContent>
         </Dialog>
       )}
 
@@ -572,5 +572,3 @@ export default function MyCustomersPage() {
     </div>
   );
 }
-
-    
