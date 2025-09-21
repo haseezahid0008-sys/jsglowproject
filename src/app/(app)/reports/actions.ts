@@ -4,11 +4,11 @@
 import { db } from "@/lib/firebase";
 import { collection, query, where, getDocs, Timestamp } from "firebase/firestore";
 import { z } from "zod";
-import type { Sale, User } from "@/lib/data";
+import type { Sale, User, Expense } from "@/lib/data";
 import { getDoc, doc } from "firebase/firestore";
 
 
-const FormSchema = z.object({
+const ReportFormSchema = z.object({
   startDate: z.string().min(1, "Start date is required."),
   endDate: z.string().min(1, "End date is required."),
 }).refine(data => new Date(data.startDate) <= new Date(data.endDate), {
@@ -16,28 +16,30 @@ const FormSchema = z.object({
     path: ["startDate"],
 });
 
+
+// Sales Report Types and Action
 export type EnrichedSale = Sale & {
   salesmanName?: string;
 };
 
-export type ReportData = {
+export type SalesReportData = {
     totalRevenue: number;
     totalSales: number;
     totalDiscount: number;
     sales: EnrichedSale[];
 };
 
-export type ReportState = {
+export type SalesReportState = {
   message: string;
   issues?: z.ZodIssue[];
-  data?: ReportData;
+  data?: SalesReportData;
 };
 
 export async function generateSalesReport(
-  prevState: ReportState,
+  prevState: SalesReportState,
   formData: FormData
-): Promise<ReportState> {
-  const parsed = FormSchema.safeParse({
+): Promise<SalesReportState> {
+  const parsed = ReportFormSchema.safeParse({
     startDate: formData.get("startDate"),
     endDate: formData.get("endDate"),
   });
@@ -51,18 +53,14 @@ export async function generateSalesReport(
 
   const { startDate, endDate } = parsed.data;
   
-  // Adjust end date to include the whole day
   const adjustedEndDate = new Date(endDate);
   adjustedEndDate.setHours(23, 59, 59, 999);
-
-  const startTimestamp = Timestamp.fromDate(new Date(startDate));
-  const endTimestamp = Timestamp.fromDate(adjustedEndDate);
 
   try {
     const salesQuery = query(
       collection(db, "sales"),
-      where("date", ">=", startTimestamp),
-      where("date", "<=", endTimestamp)
+      where("date", ">=", new Date(startDate)),
+      where("date", "<=", adjustedEndDate)
     );
 
     const querySnapshot = await getDocs(salesQuery);
@@ -71,7 +69,6 @@ export async function generateSalesReport(
       return { 
         id: doc.id, 
         ...data,
-        // Convert Firestore Timestamp to ISO string
         date: (data.date as Timestamp).toDate().toISOString(),
         createdAt: (data.createdAt as Timestamp).toDate().toISOString(),
       } as unknown as Sale;
@@ -117,9 +114,81 @@ export async function generateSalesReport(
       },
     };
   } catch (error) {
-    console.error("Error generating report: ", error);
+    console.error("Error generating sales report: ", error);
     return {
-      message: "An error occurred while generating the report. Please try again.",
+      message: "An error occurred while generating the sales report. Please try again.",
+    };
+  }
+}
+
+// Expense Report Types and Action
+export type ExpenseReportData = {
+    totalExpenses: number;
+    expenseCount: number;
+    expenses: Expense[];
+};
+
+export type ExpenseReportState = {
+  message: string;
+  issues?: z.ZodIssue[];
+  data?: ExpenseReportData;
+};
+
+export async function generateExpenseReport(
+  prevState: ExpenseReportState,
+  formData: FormData
+): Promise<ExpenseReportState> {
+  const parsed = ReportFormSchema.safeParse({
+    startDate: formData.get("startDate"),
+    endDate: formData.get("endDate"),
+  });
+
+  if (!parsed.success) {
+    return {
+      message: "Invalid form data.",
+      issues: parsed.error.issues,
+    };
+  }
+  
+  const { startDate, endDate } = parsed.data;
+
+  const adjustedEndDate = new Date(endDate);
+  adjustedEndDate.setHours(23, 59, 59, 999);
+
+  try {
+    const expensesQuery = query(
+      collection(db, "expenses"),
+      where("date", ">=", startDate),
+      where("date", "<=", format(adjustedEndDate, "yyyy-MM-dd"))
+    );
+
+    const querySnapshot = await getDocs(expensesQuery);
+    const expensesData: Expense[] = querySnapshot.docs.map(doc => ({ 
+        id: doc.id, 
+        ...doc.data() 
+    } as Expense));
+
+    if (expensesData.length === 0) {
+        return {
+            message: "No expenses found for the selected date range.",
+            data: { totalExpenses: 0, expenseCount: 0, expenses: [] }
+        }
+    }
+
+    const totalExpenses = expensesData.reduce((acc, exp) => acc + exp.amount, 0);
+
+    return {
+      message: "Expense report generated successfully.",
+      data: {
+        totalExpenses,
+        expenseCount: expensesData.length,
+        expenses: expensesData,
+      },
+    };
+  } catch (error) {
+    console.error("Error generating expense report: ", error);
+    return {
+      message: "An error occurred while generating the expense report. Please try again.",
     };
   }
 }

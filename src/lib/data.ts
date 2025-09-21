@@ -1,4 +1,5 @@
 
+
 export type Product = {
   id: string;
   name: string;
@@ -28,6 +29,14 @@ export type Sale = {
     discount?: number;
     totalAmount: number;
     createdAt: { seconds: number; nanoseconds: number; };
+};
+
+export type Expense = {
+  id: string;
+  category: string;
+  description: string;
+  amount: number;
+  date: string;
 };
 
 

@@ -7,6 +7,7 @@ import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/com
 import { DatePicker } from "@/components/reports/date-picker";
 import { Download, FileText, BarChart2, DollarSign, Package, AlertTriangle } from "lucide-react";
 import { SalesReportDownloader } from "@/components/reports/sales-report-downloader";
+import { ExpenseReportDownloader } from "@/components/reports/expense-report-downloader";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 
 
@@ -17,6 +18,8 @@ export default function ReportsPage() {
 
   const [expenseStartDate, setExpenseStartDate] = useState<Date | undefined>();
   const [expenseEndDate, setExpenseEndDate] = useState<Date | undefined>();
+  const [expenseReportError, setExpenseReportError] = useState<string | null>(null);
+
 
   const [plStartDate, setPlStartDate] = useState<Date | undefined>();
   const [plEndDate, setPlEndDate] = useState<Date | undefined>();
@@ -34,6 +37,16 @@ export default function ReportsPage() {
       setSalesReportError(null);
       return true;
   }
+  
+    const validateExpenseReportDates = () => {
+      if (expenseStartDate && expenseEndDate && expenseStartDate > expenseEndDate) {
+          setExpenseReportError("Start date cannot be after end date.");
+          return false;
+      }
+      setExpenseReportError(null);
+      return true;
+  }
+
 
   return (
     <div className="space-y-8">
@@ -101,10 +114,18 @@ export default function ReportsPage() {
                 <label className="text-sm font-medium">End Date</label>
                 <DatePicker date={expenseEndDate} setDate={setExpenseEndDate} placeholder="Select end date" />
             </div>
-            <Button className="w-full" onClick={() => handleDownload("Expense")} disabled={!expenseStartDate || !expenseEndDate}>
-              <Download className="mr-2 h-4 w-4" />
-              Download Report
-            </Button>
+            {expenseReportError && (
+                <Alert variant="destructive">
+                    <AlertTriangle className="h-4 w-4" />
+                    <AlertTitle>Validation Error</AlertTitle>
+                    <AlertDescription>{expenseReportError}</AlertDescription>
+                </Alert>
+            )}
+            <ExpenseReportDownloader 
+              startDate={expenseStartDate}
+              endDate={expenseEndDate}
+              onValidate={validateExpenseReportDates}
+            />
           </CardContent>
         </Card>
 
