@@ -38,16 +38,48 @@ export default function WorkerTaskHistoryPage() {
       if (user) {
         setLoading(true);
         try {
-          const historyQuery = query(
+          // Query for new, correctly saved tasks
+          const correctHistoryQuery = query(
             collection(db, "worker_task_history"),
-            where("workerId", "==", user.uid),
-            orderBy("completedAt", "desc")
+            where("workerId", "==", user.uid)
           );
-          const querySnapshot = await getDocs(historyQuery);
-          const historyData = querySnapshot.docs.map(
+          
+          // Query for old, incorrectly saved tasks
+          const incorrectHistoryQuery = query(
+            collection(db, "worker_task_history"),
+            where("salesmanId", "==", user.uid)
+          );
+
+          const [correctSnapshot, incorrectSnapshot] = await Promise.all([
+              getDocs(correctHistoryQuery),
+              getDocs(incorrectHistoryQuery)
+          ]);
+          
+          const correctData = correctSnapshot.docs.map(
             (doc) => ({ id: doc.id, ...doc.data() } as TaskHistory)
           );
-          setHistory(historyData);
+          
+          const incorrectData = incorrectSnapshot.docs.map(
+            (doc) => ({ id: doc.id, ...doc.data() } as TaskHistory)
+          );
+          
+          // Merge and remove duplicates (if any)
+          const allDataMap = new Map<string, TaskHistory>();
+          [...correctData, ...incorrectData].forEach(item => {
+              allDataMap.set(item.id, item);
+          });
+          
+          const combinedHistory = Array.from(allDataMap.values());
+
+          // Sort combined history by date
+          combinedHistory.sort((a, b) => {
+              const dateA = a.completedAt instanceof Timestamp ? a.completedAt.toMillis() : new Date(a.completedAt).getTime();
+              const dateB = b.completedAt instanceof Timestamp ? b.completedAt.toMillis() : new Date(b.completedAt).getTime();
+              return dateB - dateA;
+          });
+
+          setHistory(combinedHistory);
+
         } catch (error) {
           console.error("Error fetching task history: ", error);
         } finally {
