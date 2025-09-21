@@ -3,7 +3,7 @@
 
 import { useState, useEffect } from "react";
 import { db, auth } from "@/lib/firebase";
-import { collection, query, where, getDocs, doc, runTransaction, addDoc, serverTimestamp, getDoc, orderBy } from "firebase/firestore";
+import { collection, query, where, getDocs, doc, runTransaction, addDoc, serverTimestamp, getDoc } from "firebase/firestore";
 import { useAuthState } from "react-firebase-hooks/auth";
 import {
   Card,
@@ -51,13 +51,9 @@ type EnrichedSale = Sale & { payments: Payment[] };
 const formatDateSafely = (date: any): string => {
     if (!date) return 'N/A';
     try {
-        if (date.seconds) {
-            return format(new Date(date.seconds * 1000), "dd MMM, yyyy");
-        }
-        if (typeof date === 'string' || date instanceof Date) {
-            return format(new Date(date), "dd MMM, yyyy");
-        }
-        return 'Invalid Date';
+        const dateObj = date.seconds ? new Date(date.seconds * 1000) : new Date(date);
+        if (isNaN(dateObj.getTime())) return 'Invalid Date';
+        return format(dateObj, "dd MMM, yyyy");
     } catch (error) {
         console.error("Error formatting date:", date, error);
         return 'Invalid Date';
@@ -67,13 +63,9 @@ const formatDateSafely = (date: any): string => {
 const formatPaymentDateSafely = (date: any): string => {
     if (!date) return 'N/A';
     try {
-        if (date.seconds) {
-            return format(new Date(date.seconds * 1000), "dd MMM, yyyy");
-        }
-        if (typeof date === 'string' || date instanceof Date) {
-            return format(new Date(date), "dd MMM, yyyy");
-        }
-        return 'Invalid Date';
+        const dateObj = date.seconds ? new Date(date.seconds * 1000) : new Date(date);
+        if (isNaN(dateObj.getTime())) return 'Invalid Date';
+        return format(dateObj, "dd MMM, yyyy");
     } catch (error) {
         console.error("Error formatting payment date:", date, error);
         return 'Invalid Date';
@@ -437,5 +429,3 @@ export default function MyCustomersPage() {
     </div>
   );
 }
-
-    
