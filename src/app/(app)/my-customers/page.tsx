@@ -48,6 +48,38 @@ import { PlusCircle } from "lucide-react";
 
 type EnrichedSale = Sale & { payments: Payment[] };
 
+const formatDateSafely = (date: any): string => {
+    if (!date) return 'N/A';
+    try {
+        if (date.seconds) {
+            return format(new Date(date.seconds * 1000), "dd MMM, yyyy");
+        }
+        if (typeof date === 'string' || date instanceof Date) {
+            return format(new Date(date), "dd MMM, yyyy");
+        }
+        return 'Invalid Date';
+    } catch (error) {
+        console.error("Error formatting date:", date, error);
+        return 'Invalid Date';
+    }
+};
+
+const formatPaymentDateSafely = (date: any): string => {
+    if (!date) return 'N/A';
+    try {
+        if (date.seconds) {
+            return format(new Date(date.seconds * 1000), "dd MMM, yyyy");
+        }
+        if (typeof date === 'string' || date instanceof Date) {
+            return format(new Date(date), "dd MMM, yyyy");
+        }
+        return 'Invalid Date';
+    } catch (error) {
+        console.error("Error formatting payment date:", date, error);
+        return 'Invalid Date';
+    }
+}
+
 export default function MyCustomersPage() {
   const [user] = useAuthState(auth);
   const { settings } = useAppSettings();
@@ -253,7 +285,7 @@ export default function MyCustomersPage() {
                     <AccordionItem value={sale.id} key={sale.id}>
                     <AccordionTrigger>
                         <div className="flex justify-between w-full pr-4">
-                        <span>Sale on {format(new Date(sale.date as string), "dd MMM, yyyy")}</span>
+                        <span>Sale on {formatDateSafely(sale.date)}</span>
                         <Badge variant={sale.dueAmount > 0 ? 'destructive' : 'default'}>
                             Due: {currencySymbol}{sale.dueAmount.toFixed(2)}
                         </Badge>
@@ -271,7 +303,7 @@ export default function MyCustomersPage() {
                             <h4 className="font-semibold mt-4 mb-2">Payment History:</h4>
                             {sale.payments.length > 0 ? (
                                 <ul className="list-disc pl-5 text-sm">
-                                    {sale.payments.map((p, i) => <li key={i}>{currencySymbol}{p.amount.toFixed(2)} on {format(new Date((p.date as any).seconds * 1000), "dd MMM, yyyy")}</li>)}
+                                    {sale.payments.map((p, i) => <li key={i}>{currencySymbol}{p.amount.toFixed(2)} on {formatPaymentDateSafely(p.date)}</li>)}
                                 </ul>
                             ) : <p className="text-sm text-muted-foreground">No payments recorded for this sale yet.</p>}
                             
@@ -294,7 +326,7 @@ export default function MyCustomersPage() {
             <DialogHeader>
                 <DialogTitle>Receive Payment</DialogTitle>
                 <DialogDescription>
-                Receive payment from {selectedCustomer.name} for sale on {selectedSale ? format(new Date(selectedSale.date as string), "dd MMM, yyyy") : ''}. 
+                Receive payment from {selectedCustomer.name} for sale on {selectedSale ? formatDateSafely(selectedSale.date) : ''}. 
                 Due amount is {currencySymbol}{selectedSale?.dueAmount.toFixed(2)}.
                 </DialogDescription>
             </DialogHeader>
@@ -370,34 +402,36 @@ export default function MyCustomersPage() {
       </Card>
       
        {/* Add Customer Dialog */}
-       <Dialog open={isAddCustomerDialogOpen} onOpenChange={setIsAddCustomerDialogOpen}>
+      <Dialog open={isAddCustomerDialogOpen} onOpenChange={setIsAddCustomerDialogOpen}>
         <form onSubmit={handleAddCustomer}>
-          <DialogHeader>
-            <DialogTitle>Add New Customer</DialogTitle>
-            <DialogDescription>
-              Fill in the details for the new customer. This will add them to your permanent list.
-            </DialogDescription>
-          </DialogHeader>
-          <div className="grid gap-4 py-4">
-            <div className="grid grid-cols-4 items-center gap-4">
-              <Label htmlFor="name" className="text-right">Name</Label>
-              <Input id="name" name="name" className="col-span-3" placeholder="e.g., Ali General Store" />
+          <DialogContent>
+            <DialogHeader>
+                <DialogTitle>Add New Customer</DialogTitle>
+                <DialogDescription>
+                Fill in the details for the new customer. This will add them to your permanent list.
+                </DialogDescription>
+            </DialogHeader>
+            <div className="grid gap-4 py-4">
+                <div className="grid grid-cols-4 items-center gap-4">
+                <Label htmlFor="name" className="text-right">Name</Label>
+                <Input id="name" name="name" className="col-span-3" placeholder="e.g., Ali General Store" />
+                </div>
+                <div className="grid grid-cols-4 items-center gap-4">
+                <Label htmlFor="phone" className="text-right">Phone</Label>
+                <Input id="phone" name="phone" className="col-span-3" placeholder="0300-1234567" />
+                </div>
+                <div className="grid grid-cols-4 items-center gap-4">
+                <Label htmlFor="address" className="text-right">Address</Label>
+                <Input id="address" name="address" className="col-span-3" placeholder="Shop # 5, Main Market, Lahore" />
+                </div>
             </div>
-            <div className="grid grid-cols-4 items-center gap-4">
-              <Label htmlFor="phone" className="text-right">Phone</Label>
-              <Input id="phone" name="phone" className="col-span-3" placeholder="0300-1234567" />
-            </div>
-            <div className="grid grid-cols-4 items-center gap-4">
-              <Label htmlFor="address" className="text-right">Address</Label>
-              <Input id="address" name="address" className="col-span-3" placeholder="Shop # 5, Main Market, Lahore" />
-            </div>
-          </div>
-          <DialogFooter>
-            <DialogClose asChild>
-              <Button type="button" variant="outline">Cancel</Button>
-            </DialogClose>
-            <Button type="submit">Save Customer</Button>
-          </DialogFooter>
+            <DialogFooter>
+                <DialogClose asChild>
+                <Button type="button" variant="outline">Cancel</Button>
+                </DialogClose>
+                <Button type="submit">Save Customer</Button>
+            </DialogFooter>
+          </DialogContent>
         </form>
       </Dialog>
     </div>
