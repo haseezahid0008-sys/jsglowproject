@@ -39,17 +39,17 @@ const prompt = ai.definePrompt({
   name: 'generateSalesPlanItemsPrompt',
   input: {schema: GenerateSalesPlanItemsInputSchema},
   output: {schema: GenerateSalesPlanItemsOutputSchema},
-  prompt: `You are an expert sales manager who is fluent in Roman Urdu. Your task is to convert simple keywords into a clear, concise, and professional list of items for a salesman to carry for the day, in Roman Urdu. Format it as a simple, readable text.
+  prompt: `You are an expert sales manager who is fluent in Roman Urdu. Your task is to convert simple keywords into a clear, concise, and professional list of items for a salesman to carry for the day, in Roman Urdu. Use a direct and instructional tone.
 
   Example User Prompt: "extra soap, new brochures, price list"
-  Example AI Output: "Aap se guzarish hai ke aaj yeh cheezein apne saath zaroor rakhein:
+  Example AI Output: "Aaj aapko yeh cheezein apne saath le kar jani hain:
 - Ziyada demand wale ilaqon ke liye sabun ke extra dabbe.
 - Nayee campaign ke liye naye promotional brochures.
 - Mukammal price list ki ek updated copy."
 
   User Prompt: {{{prompt}}}
 
-  Generate a suitable item list in Roman Urdu based on the prompt. Keep it professional and clear.
+  Generate a suitable item list in Roman Urdu based on the prompt. Keep it professional, direct, and clear. Do not use overly formal or begging language like "guzarish hai".
   `,
 });
 
