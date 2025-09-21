@@ -1,4 +1,3 @@
-
 "use server";
 
 import { db } from "@/lib/firebase";
@@ -151,14 +150,11 @@ export async function generateExpenseReport(
   
   const { startDate, endDate } = parsed.data;
   
-  const formattedStartDate = new Date(startDate).toISOString().split('T')[0];
-  const formattedEndDate = new Date(endDate).toISOString().split('T')[0];
-
   try {
     const expensesQuery = query(
       collection(db, "expenses"),
-      where("date", ">=", formattedStartDate),
-      where("date", "<=", formattedEndDate)
+      where("date", ">=", startDate.split('T')[0]),
+      where("date", "<=", endDate.split('T')[0])
     );
 
     const querySnapshot = await getDocs(expensesQuery);
@@ -192,6 +188,80 @@ export async function generateExpenseReport(
     console.error("Error generating expense report: ", error);
     return {
       message: "An error occurred while generating the expense report. Please try again.",
+    };
+  }
+}
+
+
+// Profit and Loss Report
+export type ProfitLossReportData = {
+    totalRevenue: number;
+    totalExpenses: number;
+    netProfitOrLoss: number;
+};
+
+export type ProfitLossReportState = {
+  message: string;
+  issues?: z.ZodIssue[];
+  data?: ProfitLossReportData;
+};
+
+
+export async function generateProfitAndLossReport(
+  prevState: ProfitLossReportState,
+  formData: FormData
+): Promise<ProfitLossReportState> {
+  const parsed = ReportFormSchema.safeParse({
+    startDate: formData.get("startDate"),
+    endDate: formData.get("endDate"),
+  });
+
+  if (!parsed.success) {
+    return {
+      message: "Invalid form data.",
+      issues: parsed.error.issues,
+    };
+  }
+
+  const { startDate, endDate } = parsed.data;
+  const adjustedEndDate = new Date(endDate);
+  adjustedEndDate.setHours(23, 59, 59, 999);
+
+  try {
+    // Calculate Total Revenue
+    const salesQuery = query(
+      collection(db, "sales"),
+      where("date", ">=", new Date(startDate)),
+      where("date", "<=", adjustedEndDate)
+    );
+    const salesSnapshot = await getDocs(salesQuery);
+    const salesData = salesSnapshot.docs.map(doc => doc.data() as Sale);
+    const totalRevenue = salesData.reduce((acc, sale) => acc + sale.totalAmount, 0);
+
+    // Calculate Total Expenses
+    const expensesQuery = query(
+      collection(db, "expenses"),
+      where("date", ">=", startDate.split('T')[0]),
+      where("date", "<=", endDate.split('T')[0])
+    );
+    const expensesSnapshot = await getDocs(expensesQuery);
+    const expensesData = expensesSnapshot.docs.map(doc => doc.data() as Expense);
+    const totalExpenses = expensesData.reduce((acc, exp) => acc + exp.amount, 0);
+    
+    const netProfitOrLoss = totalRevenue - totalExpenses;
+
+    return {
+      message: "Profit & Loss report generated successfully.",
+      data: {
+        totalRevenue,
+        totalExpenses,
+        netProfitOrLoss,
+      },
+    };
+  } catch (error) {
+    console.error("Error generating Profit & Loss report: ", error);
+    return {
+      message: "An error occurred while generating the Profit & Loss report.",
     };
   }
 }

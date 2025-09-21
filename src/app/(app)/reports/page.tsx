@@ -1,4 +1,3 @@
-
 "use client";
 
 import { useState } from "react";
@@ -8,6 +7,7 @@ import { DatePicker } from "@/components/reports/date-picker";
 import { Download, FileText, BarChart2, DollarSign, Package, AlertTriangle } from "lucide-react";
 import { SalesReportDownloader } from "@/components/reports/sales-report-downloader";
 import { ExpenseReportDownloader } from "@/components/reports/expense-report-downloader";
+import { ProfitAndLossReportDownloader } from "@/components/reports/profit-loss-report-downloader";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 
 
@@ -23,6 +23,8 @@ export default function ReportsPage() {
 
   const [plStartDate, setPlStartDate] = useState<Date | undefined>();
   const [plEndDate, setPlEndDate] = useState<Date | undefined>();
+  const [plReportError, setPlReportError] = useState<string | null>(null);
+
 
   const handleDownload = (reportType: string) => {
     // This is now handled by specific components
@@ -44,6 +46,15 @@ export default function ReportsPage() {
           return false;
       }
       setExpenseReportError(null);
+      return true;
+  }
+  
+    const validatePlReportDates = () => {
+      if (plStartDate && plEndDate && plStartDate > plEndDate) {
+          setPlReportError("Start date cannot be after end date.");
+          return false;
+      }
+      setPlReportError(null);
       return true;
   }
 
@@ -136,7 +147,7 @@ export default function ReportsPage() {
                 <div className="bg-primary/10 p-3 rounded-full">
                     <DollarSign className="h-6 w-6 text-primary" />
                 </div>
-                <CardTitle className="font-headline">Profit & Loss Report</CardTitle>
+                <CardTitle className="font-headline">Profit &amp; Loss Report</CardTitle>
             </div>
             <CardDescription className="pt-2">
               Calculate your net profit or loss based on total revenue and expenses.
@@ -151,10 +162,18 @@ export default function ReportsPage() {
                 <label className="text-sm font-medium">End Date</label>
                 <DatePicker date={plEndDate} setDate={setPlEndDate} placeholder="Select end date" />
             </div>
-            <Button className="w-full" onClick={() => handleDownload("Profit & Loss")} disabled={!plStartDate || !plEndDate}>
-              <Download className="mr-2 h-4 w-4" />
-              Download Report
-            </Button>
+            {plReportError && (
+                <Alert variant="destructive">
+                    <AlertTriangle className="h-4 w-4" />
+                    <AlertTitle>Validation Error</AlertTitle>
+                    <AlertDescription>{plReportError}</AlertDescription>
+                </Alert>
+            )}
+            <ProfitAndLossReportDownloader 
+                startDate={plStartDate}
+                endDate={plEndDate}
+                onValidate={validatePlReportDates}
+            />
           </CardContent>
         </Card>
         
