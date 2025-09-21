@@ -81,7 +81,7 @@ export default function MyCustomersPage() {
     if (user) {
         fetchCustomers();
     }
-  }, [user]);
+  }, [user, toast]);
 
   const fetchCustomerDetails = async (customer: Customer) => {
     setSelectedCustomer(customer);
@@ -89,8 +89,8 @@ export default function MyCustomersPage() {
     try {
       const salesQuery = query(
         collection(db, "sales"),
-        where("customerId", "==", customer.id),
-        orderBy("createdAt", "desc")
+        where("customerId", "==", customer.id)
+        // orderBy("createdAt", "desc") // Removed to prevent index error
       );
       const salesSnapshot = await getDocs(salesQuery);
       const salesData = salesSnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Sale));
@@ -101,6 +101,14 @@ export default function MyCustomersPage() {
           const payments = paymentsSnapshot.docs.map(doc => doc.data() as Payment);
           return {...sale, payments };
       }));
+      
+      // Sort in code as a fallback
+      enrichedSales.sort((a, b) => {
+          const dateA = a.createdAt instanceof Date ? a.createdAt.getTime() : (a.createdAt as any)?.seconds * 1000 || 0;
+          const dateB = b.createdAt instanceof Date ? b.createdAt.getTime() : (b.createdAt as any)?.seconds * 1000 || 0;
+          return dateB - dateA;
+      });
+
       setCustomerSales(enrichedSales);
 
     } catch (error) {
@@ -163,9 +171,10 @@ export default function MyCustomersPage() {
         // Refresh data
         await fetchCustomers();
         if(selectedCustomer) {
-            const updatedCustomer = await getDoc(doc(db, "customers", selectedCustomer.id));
-            if(updatedCustomer.exists()) {
-                fetchCustomerDetails(updatedCustomer.data() as Customer)
+            const updatedCustomerDoc = await getDoc(doc(db, "customers", selectedCustomer.id));
+            if(updatedCustomerDoc.exists()) {
+                const updatedCustomerData = {id: updatedCustomerDoc.id, ...updatedCustomerDoc.data()} as Customer
+                await fetchCustomerDetails(updatedCustomerData)
             }
         };
 
@@ -305,7 +314,9 @@ export default function MyCustomersPage() {
 
   return (
     <div>
-      <h1 className="text-3xl font-bold mb-8 font-headline">My Customers</h1>
+      <div className="flex items-center justify-between mb-8">
+        <h1 className="text-3xl font-bold mb-8 font-headline">My Customers</h1>
+      </div>
       <Card>
         <CardHeader className="flex flex-row items-center justify-between">
           <div>
