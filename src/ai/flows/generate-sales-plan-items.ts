@@ -23,7 +23,7 @@ export type GenerateSalesPlanItemsInput = z.infer<
 const GenerateSalesPlanItemsOutputSchema = z.object({
   itemList: z
     .string()
-    .describe('The fully-formed, detailed list of items for the salesman to carry.'),
+    .describe('The fully-formed, detailed list of items for the salesman to carry in Roman Urdu.'),
 });
 export type GenerateSalesPlanItemsOutput = z.infer<
   typeof GenerateSalesPlanItemsOutputSchema
@@ -39,17 +39,17 @@ const prompt = ai.definePrompt({
   name: 'generateSalesPlanItemsPrompt',
   input: {schema: GenerateSalesPlanItemsInputSchema},
   output: {schema: GenerateSalesPlanItemsOutputSchema},
-  prompt: `You are an expert sales manager. Your task is to convert simple keywords into a clear, concise, and professional list of items for a salesman to carry for the day. Format it as a simple, readable text.
+  prompt: `You are an expert sales manager who is fluent in Roman Urdu. Your task is to convert simple keywords into a clear, concise, and professional list of items for a salesman to carry for the day, in Roman Urdu. Format it as a simple, readable text.
 
   Example User Prompt: "extra soap, new brochures, price list"
-  Example AI Output: "Please make sure to carry the following today:
-- Extra boxes of soap for potential high-demand areas.
-- The new promotional brochures for the latest campaign.
-- An updated copy of the complete price list."
+  Example AI Output: "Aap se guzarish hai ke aaj yeh cheezein apne saath zaroor rakhein:
+- Ziyada demand wale ilaqon ke liye sabun ke extra dabbe.
+- Nayee campaign ke liye naye promotional brochures.
+- Mukammal price list ki ek updated copy."
 
   User Prompt: {{{prompt}}}
 
-  Generate a suitable item list based on the prompt. Keep it professional and clear.
+  Generate a suitable item list in Roman Urdu based on the prompt. Keep it professional and clear.
   `,
 });
 
