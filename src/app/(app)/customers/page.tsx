@@ -3,7 +3,7 @@
 
 import { useState, useEffect } from "react";
 import { db, auth } from "@/lib/firebase";
-import { collection, query, getDocs, doc, runTransaction, addDoc, serverTimestamp, getDoc, orderBy } from "firebase/firestore";
+import { collection, query, where, getDocs, doc, runTransaction, addDoc, serverTimestamp, getDoc } from "firebase/firestore";
 import { useAuthState } from "react-firebase-hooks/auth";
 import {
   Card,
@@ -402,5 +402,3 @@ export default function AllCustomersPage() {
     </div>
   );
 }
-
-    
