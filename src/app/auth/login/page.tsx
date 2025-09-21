@@ -17,7 +17,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { useToast } from "@/hooks/use-toast";
 import Link from "next/link";
-import { Warehouse } from "lucide-react";
+import Image from "next/image";
 import { useAppSettings } from "@/components/app-settings-provider";
 import { Skeleton } from "@/components/ui/skeleton";
 
@@ -49,7 +49,7 @@ export default function LoginPage() {
     <div className="relative flex flex-col items-center justify-center min-h-screen bg-background">
        <Card className="mx-auto max-w-sm w-full z-10">
          <CardHeader className="text-center">
-            <Warehouse className="h-10 w-10 text-primary mx-auto mb-2" />
+            <Image src="https://iili.io/KYqQC1R.png" alt="Logo" width={40} height={40} className="mx-auto mb-2" />
           <CardTitle className="text-2xl font-headline">Login to {settingsLoading ? <Skeleton className="h-6 w-24 inline-block" /> : settings.appName}</CardTitle>
           <CardDescription>
             Enter your email below to login to your account
