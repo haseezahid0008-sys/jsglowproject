@@ -94,6 +94,8 @@ export type SalesmanPlan = {
   location: string;
   itemsToCarry?: string;
   updatedAt?: { seconds: number; nanoseconds: number; } | Date;
+  assignedBy?: string;
+  assignedByName?: string;
 };
 
 export type WorkerTask = {

@@ -3,7 +3,7 @@
 
 import { useState, useEffect } from "react";
 import Link from "next/link";
-import { DollarSign, Package, ShoppingCart, MapPin, Briefcase, Warehouse, ClipboardCheck, CheckSquare, Sparkles, TrendingUp, TrendingDown, Clock } from "lucide-react";
+import { DollarSign, Package, ShoppingCart, MapPin, Briefcase, Warehouse, ClipboardCheck, CheckSquare, Sparkles, TrendingUp, TrendingDown, Clock, UserCog } from "lucide-react";
 import { StatsCard } from "@/components/dashboard/stats-card";
 import { SalesChart } from "@/components/dashboard/sales-chart";
 import { RecentSales } from "@/components/dashboard/recent-sales";
@@ -172,15 +172,7 @@ const SalesmanDashboard = () => {
       try {
         const planDoc = await getDoc(planDocRef);
         if (planDoc.exists()) {
-          const planData = planDoc.data() as SalesmanPlan;
-          const now = new Date();
-          const today8AM = new Date(now.getFullYear(), now.getMonth(), now.getDate(), 8, 0, 0);
-          const planLastUpdated = planData.updatedAt?.toDate();
-
-          // This logic is now simplified or removed as per new request.
-          // For now, we just fetch the current plan.
-          // The automatic update logic can be re-evaluated if needed.
-          setPlan(planData);
+          setPlan(planDoc.data() as SalesmanPlan);
         }
       } catch (error) {
         console.error("Error fetching salesman plan: ", error);
@@ -191,6 +183,12 @@ const SalesmanDashboard = () => {
 
     fetchPlan();
   }, [user]);
+
+  const formatPlanDate = (date: any) => {
+    if (!date) return null;
+    const d = date.toDate ? date.toDate() : new Date(date);
+    return format(d, "dd MMM, yyyy 'at' hh:mm a");
+  };
 
   if (loading) {
     return (
@@ -213,6 +211,12 @@ const SalesmanDashboard = () => {
                 </CardHeader>
                 <CardContent>
                     <div className="text-2xl font-bold font-headline">{plan.location}</div>
+                    {plan.assignedByName && (
+                        <p className="text-xs text-muted-foreground flex items-center gap-1 mt-1">
+                            <UserCog className="h-3 w-3" />
+                            Assigned by: {plan.assignedByName}
+                        </p>
+                    )}
                 </CardContent>
             </Card>
              <Card>
@@ -224,6 +228,12 @@ const SalesmanDashboard = () => {
                     <p className="text-sm text-muted-foreground">
                         {plan.itemsToCarry || "No special items requested."}
                     </p>
+                     {plan.updatedAt && (
+                        <p className="text-xs text-muted-foreground flex items-center gap-1 mt-2">
+                            <Clock className="h-3 w-3" />
+                            Last Updated: {formatPlanDate(plan.updatedAt)}
+                        </p>
+                    )}
                 </CardContent>
             </Card>
          </div>
@@ -278,31 +288,40 @@ const WorkerDashboard = () => {
         setIsSubmitting(true);
         try {
             const isTaskDone = progress.trim().toLowerCase() === 'done';
-            const finalProgress = isTaskDone ? 'Done' : progress;
-            const taskDocRef = doc(db, "worker_tasks", user.uid);
-            await setDoc(taskDocRef, {
-                ...task,
-                progress: finalProgress,
-                updatedAt: serverTimestamp()
-            }, { merge: true });
             
-            toast({ title: "Success", description: "Your progress has been updated." });
-
             if (isTaskDone) {
+                 const taskDocRef = doc(db, "worker_tasks", user.uid);
                 // Move to history
                 await addDoc(collection(db, "worker_task_history"), {
                     workerId: user.uid,
                     task: task.task,
                     completedAt: serverTimestamp()
                 });
+
+                // Update the current task progress to 'Done' instead of deleting
+                await updateDoc(taskDocRef, {
+                    progress: 'Done',
+                    updatedAt: serverTimestamp()
+                });
                 
+                toast({ title: "Task Completed!", description: "Great job! Your task has been moved to history." });
                 // Fetch the updated task to show 'Done' status correctly
                 const taskDoc = await getDoc(taskDocRef);
                 if (taskDoc.exists()) {
                     setTask(taskDoc.data() as WorkerTask);
                 }
 
-                toast({ title: "Task Completed!", description: "Great job! Your task has been moved to history." });
+            } else {
+                 const taskDocRef = doc(db, "worker_tasks", user.uid);
+                await updateDoc(taskDocRef, {
+                    progress: progress,
+                    updatedAt: serverTimestamp()
+                });
+                toast({ title: "Success", description: "Your progress has been updated." });
+                const taskDoc = await getDoc(taskDocRef);
+                 if (taskDoc.exists()) {
+                    setTask(taskDoc.data() as WorkerTask);
+                }
             }
 
         } catch (error) {

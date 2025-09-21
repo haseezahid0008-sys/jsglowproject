@@ -32,7 +32,8 @@ import { Textarea } from "@/components/ui/textarea";
 import { useToast } from "@/hooks/use-toast";
 import { useState, useEffect } from "react";
 import { collection, getDocs, query, where, doc, setDoc, getDoc, onSnapshot, addDoc, serverTimestamp } from "firebase/firestore";
-import { db } from "@/lib/firebase";
+import { db, auth } from "@/lib/firebase";
+import { useAuthState } from "react-firebase-hooks/auth";
 import type { User, SalesmanPlan } from "@/lib/data";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Pencil } from "lucide-react";
@@ -53,6 +54,7 @@ export default function SalesPlansPage() {
   const [loading, setLoading] = useState(false);
   const [plans, setPlans] = useState<{ [key: string]: Partial<SalesmanPlan> }>({});
   const [allPlans, setAllPlans] = useState<EnrichedPlan[]>([]);
+  const [user] = useAuthState(auth);
 
   const form = useForm<SalesPlanFormValues>({
     resolver: zodResolver(salesPlanSchema),
@@ -121,6 +123,10 @@ export default function SalesPlansPage() {
 
 
   async function onSubmit(data: SalesPlanFormValues) {
+    if(!user) {
+        toast({ title: "Error", description: "You must be logged in to perform this action.", variant: "destructive"});
+        return;
+    }
     setLoading(true);
     try {
       const planDocRef = doc(db, "salesman_plans", data.salesmanId);
@@ -138,11 +144,16 @@ export default function SalesPlansPage() {
         }
       }
       
+      const adminUserDoc = await getDoc(doc(db, "users", user.uid));
+      const adminName = adminUserDoc.exists() ? adminUserDoc.data().name : "Admin/Manager";
+      
       // Set the new plan
       await setDoc(planDocRef, {
         location: data.location,
         itemsToCarry: data.itemsToCarry,
         updatedAt: serverTimestamp(),
+        assignedBy: user.uid,
+        assignedByName: adminName,
       });
 
       toast({
@@ -262,13 +273,14 @@ export default function SalesPlansPage() {
                 <TableHead>Salesman</TableHead>
                 <TableHead>Current Location</TableHead>
                 <TableHead>Items to Carry</TableHead>
+                <TableHead>Assigned By</TableHead>
                 <TableHead className="text-right">Actions</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
               {allPlans.length === 0 ? (
                 <TableRow>
-                  <TableCell colSpan={4} className="text-center h-24">
+                  <TableCell colSpan={5} className="text-center h-24">
                     No plans saved yet.
                   </TableCell>
                 </TableRow>
@@ -278,6 +290,7 @@ export default function SalesPlansPage() {
                     <TableCell className="font-medium">{plan.salesmanName}</TableCell>
                     <TableCell>{plan.location}</TableCell>
                     <TableCell>{plan.itemsToCarry || "N/A"}</TableCell>
+                    <TableCell>{plan.assignedByName || "N/A"}</TableCell>
                     <TableCell className="text-right">
                       <Button variant="outline" size="sm" onClick={() => handleEditClick(plan.salesmanId)}>
                         <Pencil className="mr-2 h-4 w-4" />
