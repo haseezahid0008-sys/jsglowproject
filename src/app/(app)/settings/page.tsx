@@ -33,12 +33,11 @@ export type AppSettings = {
 
 const dataResetOptions = [
   { id: "customers", label: "Customers" },
-  { id: "sales", label: "Sales Records" },
+  { id: "sales", label: "Sales & Payment Records" },
   { id: "products", label: "Inventory (Products)" },
   { id: "expenses", label: "Expenses" },
-  { id: "salesman_plans", label: "Salesman Plans" },
-  { id: "worker_tasks", label: "Worker Tasks & Progress" },
-  { id: "history", label: "All History (Tasks & Plans)" },
+  { id: "salesman_plans", label: "Salesman Plans (Current & History)" },
+  { id: "worker_tasks", label: "Worker Tasks (Current & History)" },
 ];
 
 
@@ -158,8 +157,8 @@ export default function SettingsPage() {
       setSelectedDataToReset([]);
       // You might want to reload the app or parts of it after a reset
       window.location.reload();
-    } catch (error) {
-      toast({ title: "Error", description: "Failed to reset data. You may not have the required permissions.", variant: "destructive" });
+    } catch (error: any) {
+        toast({ title: "Error", description: error?.message || "Failed to reset data.", variant: "destructive" });
     }
     setIsResetting(false);
   };
