@@ -44,7 +44,7 @@ const prompt = ai.definePrompt({
   name: 'financialHealthPrompt',
   input: {schema: FinancialHealthInputSchema},
   output: {schema: FinancialHealthOutputSchema},
-  prompt: `You are an expert business analyst AI for a small-to-medium-sized enterprise. Your task is to analyze the provided financial data and give a clear, concise, and actionable summary.
+  prompt: `You are an expert business analyst AI for a small-to-medium-sized enterprise. Your task is to analyze the provided financial data and give a clear, concise, and actionable summary in Roman Urdu.
 
   Analyze the following data for the last 30 days:
   - Total Revenue: {{{totalRevenue}}}
@@ -54,10 +54,10 @@ const prompt = ai.definePrompt({
   Based on this data, perform the following steps:
   1.  Calculate the net result (Total Revenue - Total Expenses).
   2.  Determine the financial status: 'Profit' if net result is positive, 'Loss' if negative, and 'Breakeven' if zero.
-  3.  Write a brief, insightful summary (1-2 sentences) explaining the current situation. Mention the net result in the summary.
-  4.  Provide 2-3 concrete, actionable suggestions for improvement. These suggestions should be practical for a small business. For example, if there's a loss, suggest ways to cut costs or boost sales. If there's a profit, suggest how to capitalize on it. If top-selling products are mentioned, use that information in your suggestions.
+  3.  Write a brief, insightful summary (1-2 sentences) in Roman Urdu, explaining the current situation. Mention the net result in the summary.
+  4.  Provide 2-3 concrete, actionable suggestions for improvement in Roman Urdu. These suggestions should be practical for a small business. For example, if there's a loss, suggest ways to cut costs or boost sales. If there's a profit, suggest how to capitalize on it. If top-selling products are mentioned, use that information in your suggestions.
 
-  Provide the output in the specified JSON format.`,
+  Provide the output in the specified JSON format. The 'summary' and 'suggestions' fields MUST be in Roman Urdu.`,
 });
 
 const financialHealthFlow = ai.defineFlow(
@@ -71,5 +71,3 @@ const financialHealthFlow = ai.defineFlow(
     return output!;
   }
 );
-
-    
