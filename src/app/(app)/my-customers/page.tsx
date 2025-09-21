@@ -22,6 +22,7 @@ import {
 } from "@/components/ui/table";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
 import { useToast } from "@/hooks/use-toast";
 import {
   Dialog,
@@ -43,6 +44,7 @@ import type { Customer, Sale, Payment } from "@/lib/data";
 import { useAppSettings } from "@/components/app-settings-provider";
 import { getCurrencySymbol } from "@/lib/currencies";
 import { Badge } from "@/components/ui/badge";
+import { PlusCircle } from "lucide-react";
 
 type EnrichedSale = Sale & { payments: Payment[] };
 
@@ -55,6 +57,7 @@ export default function MyCustomersPage() {
   const [customerSales, setCustomerSales] = useState<EnrichedSale[]>([]);
   const [loading, setLoading] = useState(true);
   const [isPaymentDialogOpen, setIsPaymentDialogOpen] = useState(false);
+  const [isAddCustomerDialogOpen, setIsAddCustomerDialogOpen] = useState(false);
   const [paymentAmount, setPaymentAmount] = useState<number>(0);
   const [selectedSale, setSelectedSale] = useState<Sale | null>(null);
   const { toast } = useToast();
@@ -75,7 +78,9 @@ export default function MyCustomersPage() {
   };
 
   useEffect(() => {
-    fetchCustomers();
+    if (user) {
+        fetchCustomers();
+    }
   }, [user]);
 
   const fetchCustomerDetails = async (customer: Customer) => {
@@ -156,8 +161,13 @@ export default function MyCustomersPage() {
         setPaymentAmount(0);
         setSelectedSale(null);
         // Refresh data
-        fetchCustomers();
-        if(selectedCustomer) fetchCustomerDetails(selectedCustomer);
+        await fetchCustomers();
+        if(selectedCustomer) {
+            const updatedCustomer = await getDoc(doc(db, "customers", selectedCustomer.id));
+            if(updatedCustomer.exists()) {
+                fetchCustomerDetails(updatedCustomer.data() as Customer)
+            }
+        };
 
       } catch (error) {
           console.error("Error adding payment: ", error);
@@ -165,13 +175,45 @@ export default function MyCustomersPage() {
       }
   };
 
+  const handleAddCustomer = async (e: React.FormEvent<HTMLFormElement>) => {
+    e.preventDefault();
+    if (!user) return;
+
+    const formData = new FormData(e.currentTarget);
+    const name = formData.get("name") as string;
+    const phone = formData.get("phone") as string;
+    const address = formData.get("address") as string;
+
+    if (!name || !phone || !address) {
+        toast({ title: "Missing Information", description: "Please fill out all fields.", variant: "destructive"});
+        return;
+    }
+
+    try {
+        await addDoc(collection(db, "customers"), {
+            name,
+            phone,
+            address,
+            salesmanId: user.uid,
+            totalDue: 0,
+            createdAt: serverTimestamp(),
+        });
+        toast({ title: "Customer Added", description: `${name} has been added to your customer list.` });
+        setIsAddCustomerDialogOpen(false);
+        fetchCustomers(); // Refresh the list
+    } catch (error) {
+        console.error("Error adding customer: ", error);
+        toast({ title: "Error", description: `Failed to add customer.`, variant: "destructive" });
+    }
+  };
+
   const openPaymentDialog = (sale: Sale) => {
     setSelectedSale(sale);
     setIsPaymentDialogOpen(true);
   };
   
-  if (loading) {
-      return <div>Loading...</div>
+  if (loading && !selectedCustomer) {
+      return <div>Loading customers...</div>
   }
 
   if (selectedCustomer) {
@@ -191,43 +233,45 @@ export default function MyCustomersPage() {
             </Badge>
           </CardHeader>
           <CardContent>
-            <Accordion type="single" collapsible className="w-full">
-              {customerSales.map(sale => (
-                <AccordionItem value={sale.id} key={sale.id}>
-                  <AccordionTrigger>
-                    <div className="flex justify-between w-full pr-4">
-                      <span>Sale on {format(new Date(sale.date as string), "dd MMM, yyyy")}</span>
-                       <Badge variant={sale.dueAmount > 0 ? 'destructive' : 'default'}>
-                         Due: {currencySymbol}{sale.dueAmount.toFixed(2)}
-                       </Badge>
-                    </div>
-                  </AccordionTrigger>
-                  <AccordionContent>
-                    <div className="p-4 bg-muted/50 rounded-lg">
-                        <p><strong>Total Bill:</strong> {currencySymbol}{sale.totalAmount.toFixed(2)}</p>
-                        <p><strong>Total Paid:</strong> {currencySymbol}{sale.paidAmount.toFixed(2)}</p>
-                        <hr className="my-2"/>
-                        <h4 className="font-semibold mb-2">Products:</h4>
-                        <ul className="list-disc pl-5 text-sm">
-                            {sale.products.map((p, i) => <li key={i}>{p.productName} (Qty: {p.quantity})</li>)}
-                        </ul>
-                        <h4 className="font-semibold mt-4 mb-2">Payment History:</h4>
-                        {sale.payments.length > 0 ? (
-                             <ul className="list-disc pl-5 text-sm">
-                                {sale.payments.map((p, i) => <li key={i}>{currencySymbol}{p.amount.toFixed(2)} on {format(new Date((p.date as any).seconds * 1000), "dd MMM, yyyy")}</li>)}
-                             </ul>
-                        ) : <p className="text-sm text-muted-foreground">No payments recorded for this sale yet.</p>}
-                        
-                        {sale.dueAmount > 0 && (
-                            <Button onClick={() => openPaymentDialog(sale)} size="sm" className="mt-4">
-                                Receive Payment
-                            </Button>
-                        )}
-                    </div>
-                  </AccordionContent>
-                </AccordionItem>
-              ))}
-            </Accordion>
+            {loading ? <p>Loading details...</p> : (
+                <Accordion type="single" collapsible className="w-full">
+                {customerSales.map(sale => (
+                    <AccordionItem value={sale.id} key={sale.id}>
+                    <AccordionTrigger>
+                        <div className="flex justify-between w-full pr-4">
+                        <span>Sale on {format(new Date(sale.date as string), "dd MMM, yyyy")}</span>
+                        <Badge variant={sale.dueAmount > 0 ? 'destructive' : 'default'}>
+                            Due: {currencySymbol}{sale.dueAmount.toFixed(2)}
+                        </Badge>
+                        </div>
+                    </AccordionTrigger>
+                    <AccordionContent>
+                        <div className="p-4 bg-muted/50 rounded-lg">
+                            <p><strong>Total Bill:</strong> {currencySymbol}{sale.totalAmount.toFixed(2)}</p>
+                            <p><strong>Total Paid:</strong> {currencySymbol}{sale.paidAmount.toFixed(2)}</p>
+                            <hr className="my-2"/>
+                            <h4 className="font-semibold mb-2">Products:</h4>
+                            <ul className="list-disc pl-5 text-sm">
+                                {sale.products.map((p, i) => <li key={i}>{p.productName} (Qty: {p.quantity})</li>)}
+                            </ul>
+                            <h4 className="font-semibold mt-4 mb-2">Payment History:</h4>
+                            {sale.payments.length > 0 ? (
+                                <ul className="list-disc pl-5 text-sm">
+                                    {sale.payments.map((p, i) => <li key={i}>{currencySymbol}{p.amount.toFixed(2)} on {format(new Date((p.date as any).seconds * 1000), "dd MMM, yyyy")}</li>)}
+                                </ul>
+                            ) : <p className="text-sm text-muted-foreground">No payments recorded for this sale yet.</p>}
+                            
+                            {sale.dueAmount > 0 && (
+                                <Button onClick={() => openPaymentDialog(sale)} size="sm" className="mt-4">
+                                    Receive Payment
+                                </Button>
+                            )}
+                        </div>
+                    </AccordionContent>
+                    </AccordionItem>
+                ))}
+                </Accordion>
+            )}
           </CardContent>
         </Card>
         
@@ -263,11 +307,17 @@ export default function MyCustomersPage() {
     <div>
       <h1 className="text-3xl font-bold mb-8 font-headline">My Customers</h1>
       <Card>
-        <CardHeader>
-          <CardTitle>Customer List</CardTitle>
-          <CardDescription>
-            Here are all the customers you have added.
-          </CardDescription>
+        <CardHeader className="flex flex-row items-center justify-between">
+          <div>
+            <CardTitle>Customer List</CardTitle>
+            <CardDescription>
+                Here are all the customers you have added.
+            </CardDescription>
+          </div>
+           <Button onClick={() => setIsAddCustomerDialogOpen(true)}>
+                <PlusCircle className="mr-2 h-4 w-4" />
+                Add New Customer
+            </Button>
         </CardHeader>
         <CardContent>
           <Table>
@@ -302,6 +352,41 @@ export default function MyCustomersPage() {
           </Table>
         </CardContent>
       </Card>
+      
+       {/* Add Customer Dialog */}
+       <Dialog open={isAddCustomerDialogOpen} onOpenChange={setIsAddCustomerDialogOpen}>
+        <DialogContent>
+          <form onSubmit={handleAddCustomer}>
+            <DialogHeader>
+              <DialogTitle>Add New Customer</DialogTitle>
+              <DialogDescription>
+                Fill in the details for the new customer. This will add them to your permanent list.
+              </DialogDescription>
+            </DialogHeader>
+            <div className="grid gap-4 py-4">
+              <div className="grid grid-cols-4 items-center gap-4">
+                <Label htmlFor="name" className="text-right">Name</Label>
+                <Input id="name" name="name" className="col-span-3" placeholder="e.g., Ali General Store" />
+              </div>
+              <div className="grid grid-cols-4 items-center gap-4">
+                <Label htmlFor="phone" className="text-right">Phone</Label>
+                <Input id="phone" name="phone" className="col-span-3" placeholder="0300-1234567" />
+              </div>
+              <div className="grid grid-cols-4 items-center gap-4">
+                <Label htmlFor="address" className="text-right">Address</Label>
+                <Input id="address" name="address" className="col-span-3" placeholder="Shop # 5, Main Market, Lahore" />
+              </div>
+            </div>
+            <DialogFooter>
+              <DialogClose asChild>
+                <Button type="button" variant="outline">Cancel</Button>
+              </DialogClose>
+              <Button type="submit">Save Customer</Button>
+            </DialogFooter>
+          </form>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }
+
