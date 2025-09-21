@@ -84,6 +84,7 @@ export default function MyCustomersPage() {
   const [isAddCustomerDialogOpen, setIsAddCustomerDialogOpen] = useState(false);
   const [paymentAmount, setPaymentAmount] = useState<number>(0);
   const [selectedSale, setSelectedSale] = useState<Sale | null>(null);
+  const [newCustomer, setNewCustomer] = useState({ name: "", phone: "", address: "" });
   const { toast } = useToast();
 
   const fetchCustomers = async () => {
@@ -105,7 +106,7 @@ export default function MyCustomersPage() {
     if (user) {
         fetchCustomers();
     }
-  }, [user, toast]);
+  }, [user]);
 
   const fetchCustomerDetails = async (customer: Customer) => {
     setSelectedCustomer(customer);
@@ -124,8 +125,8 @@ export default function MyCustomersPage() {
           const payments = paymentsSnapshot.docs.map(doc => doc.data() as Payment);
           // Sort payments in code
           payments.sort((a, b) => {
-              const dateA = (a.createdAt as any)?.seconds || 0;
-              const dateB = (b.createdAt as any)?.seconds || 0;
+              const dateA = a.date instanceof Date ? a.date.getTime() : (a.date as any)?.seconds * 1000 || 0;
+              const dateB = b.date instanceof Date ? b.date.getTime() : (b.date as any)?.seconds * 1000 || 0;
               return dateA - dateB;
           });
           return {...sale, payments };
@@ -133,8 +134,8 @@ export default function MyCustomersPage() {
       
       // Sort sales in code
       enrichedSales.sort((a, b) => {
-          const dateA = a.createdAt instanceof Date ? a.createdAt.getTime() : (a.createdAt as any)?.seconds * 1000 || 0;
-          const dateB = b.createdAt instanceof Date ? b.createdAt.getTime() : (b.createdAt as any)?.seconds * 1000 || 0;
+          const dateA = a.date instanceof Date ? a.date.getTime() : (a.date as any)?.seconds * 1000 || 0;
+          const dateB = b.date instanceof Date ? b.date.getTime() : (b.date as any)?.seconds * 1000 || 0;
           return dateB - dateA;
       });
 
@@ -213,14 +214,11 @@ export default function MyCustomersPage() {
       }
   };
 
-  const handleAddCustomer = async (e: React.FormEvent<HTMLFormElement>) => {
+  const handleAddCustomer = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!user) return;
 
-    const formData = new FormData(e.currentTarget);
-    const name = formData.get("name") as string;
-    const phone = formData.get("phone") as string;
-    const address = formData.get("address") as string;
+    const { name, phone, address } = newCustomer;
 
     if (!name || !phone || !address) {
         toast({ title: "Missing Information", description: "Please fill out all fields.", variant: "destructive"});
@@ -238,11 +236,17 @@ export default function MyCustomersPage() {
         });
         toast({ title: "Customer Added", description: `${name} has been added to your customer list.` });
         setIsAddCustomerDialogOpen(false);
+        setNewCustomer({ name: "", phone: "", address: "" }); // Reset state
         fetchCustomers(); // Refresh the list
     } catch (error) {
         console.error("Error adding customer: ", error);
         toast({ title: "Error", description: `Failed to add customer.`, variant: "destructive" });
     }
+  };
+
+  const handleNewCustomerChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const { name, value } = e.target;
+    setNewCustomer(prev => ({ ...prev, [name]: value }));
   };
 
   const openPaymentDialog = (sale: Sale) => {
@@ -395,8 +399,8 @@ export default function MyCustomersPage() {
       
        {/* Add Customer Dialog */}
       <Dialog open={isAddCustomerDialogOpen} onOpenChange={setIsAddCustomerDialogOpen}>
-        <form onSubmit={handleAddCustomer}>
-          <DialogContent>
+        <DialogContent>
+          <form onSubmit={handleAddCustomer}>
             <DialogHeader>
                 <DialogTitle>Add New Customer</DialogTitle>
                 <DialogDescription>
@@ -406,15 +410,15 @@ export default function MyCustomersPage() {
             <div className="grid gap-4 py-4">
                 <div className="grid grid-cols-4 items-center gap-4">
                 <Label htmlFor="name" className="text-right">Name</Label>
-                <Input id="name" name="name" className="col-span-3" placeholder="e.g., Ali General Store" />
+                <Input id="name" name="name" value={newCustomer.name} onChange={handleNewCustomerChange} className="col-span-3" placeholder="e.g., Ali General Store" />
                 </div>
                 <div className="grid grid-cols-4 items-center gap-4">
                 <Label htmlFor="phone" className="text-right">Phone</Label>
-                <Input id="phone" name="phone" className="col-span-3" placeholder="0300-1234567" />
+                <Input id="phone" name="phone" value={newCustomer.phone} onChange={handleNewCustomerChange} className="col-span-3" placeholder="0300-1234567" />
                 </div>
                 <div className="grid grid-cols-4 items-center gap-4">
                 <Label htmlFor="address" className="text-right">Address</Label>
-                <Input id="address" name="address" className="col-span-3" placeholder="Shop # 5, Main Market, Lahore" />
+                <Input id="address" name="address" value={newCustomer.address} onChange={handleNewCustomerChange} className="col-span-3" placeholder="Shop # 5, Main Market, Lahore" />
                 </div>
             </div>
             <DialogFooter>
@@ -423,9 +427,10 @@ export default function MyCustomersPage() {
                 </DialogClose>
                 <Button type="submit">Save Customer</Button>
             </DialogFooter>
-          </DialogContent>
-        </form>
+          </form>
+        </DialogContent>
       </Dialog>
     </div>
   );
 }
+
