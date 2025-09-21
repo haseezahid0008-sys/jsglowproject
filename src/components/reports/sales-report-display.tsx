@@ -1,7 +1,7 @@
 
 "use client";
 
-import type { ReportData } from "@/app/(app)/reports/actions";
+import type { SalesReportData } from "@/app/(app)/reports/actions";
 import {
   Card,
   CardContent,
@@ -24,7 +24,7 @@ import { DollarSign, ShoppingCart, Percent } from "lucide-react";
 import { StatsCard } from "@/components/dashboard/stats-card";
 
 interface SalesReportDisplayProps {
-  data: ReportData;
+  data: SalesReportData;
 }
 
 export function SalesReportDisplay({ data }: SalesReportDisplayProps) {
@@ -95,7 +95,7 @@ export function SalesReportDisplay({ data }: SalesReportDisplayProps) {
                     <TableCell>{sale.customer}</TableCell>
                     <TableCell>{sale.products.length} items</TableCell>
                     <TableCell className="text-right font-medium">
-                      {currencySymbol}{sale.totalAmount.toFixed(2)}
+                      {currencySymbol}{(sale.totalAmount ?? 0).toFixed(2)}
                     </TableCell>
                   </TableRow>
                 ))
