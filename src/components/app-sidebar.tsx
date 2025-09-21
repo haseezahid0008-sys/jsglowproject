@@ -76,7 +76,7 @@ const allMenuItems = [
   {
     href: "/sales-plan-history",
     label: "Sales Plan History",
-    icon: BookCopy,
+    icon: History,
     roles: ["admin", "manager"],
   },
    {
@@ -115,6 +115,12 @@ const allMenuItems = [
     icon: FileText,
     roles: ["admin", "manager", "salesman", "worker"],
   },
+  {
+    href: "/anomaly-detection",
+    label: "Anomaly Detection",
+    icon: Users,
+    roles: ["admin", "manager"],
+  }
 ];
 
 const secondaryMenuItems = [
