@@ -21,7 +21,8 @@ import {
   BookCopy,
   ClipboardPen,
   BarChartHorizontalBig,
-  Users
+  Users,
+  History
 } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
@@ -89,6 +90,12 @@ const allMenuItems = [
     label: "Worker Progress",
     icon: BarChartHorizontalBig,
     roles: ["admin", "manager"],
+  },
+  {
+    href: "/worker-task-history",
+    label: "Task History",
+    icon: History,
+    roles: ["worker"],
   },
   {
     href: "/inventory",
