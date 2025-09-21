@@ -65,7 +65,7 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
         <AppHeader />
         <main className="flex-1 p-4 sm:p-6 lg:p-8">{children}</main>
         <footer className="border-t p-4 text-center text-sm text-muted-foreground">
-            <p>Developed by <a href="http://waseemakram.wuaze.com" target="_blank" rel="noopener noreferrer" className="underline hover:text-primary">Waseem Akram</a></p>
+            <p>Developed by <a href="http://waseemakram.wuaze.com" target="_blank" rel="noopener noreferrer" className="hover:text-primary">Waseem Akram</a></p>
         </footer>
       </SidebarInset>
     </SidebarProvider>
