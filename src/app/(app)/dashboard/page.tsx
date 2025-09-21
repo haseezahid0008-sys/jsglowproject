@@ -3,21 +3,156 @@
 
 import { useState, useEffect } from "react";
 import Link from "next/link";
-import { DollarSign, Package, ShoppingCart, MapPin, Briefcase, Warehouse, ClipboardCheck, CheckSquare } from "lucide-react";
+import { DollarSign, Package, ShoppingCart, MapPin, Briefcase, Warehouse, ClipboardCheck, CheckSquare, Sparkles, TrendingUp, TrendingDown } from "lucide-react";
 import { StatsCard } from "@/components/dashboard/stats-card";
 import { SalesChart } from "@/components/dashboard/sales-chart";
 import { RecentSales } from "@/components/dashboard/recent-sales";
 import { useAppSettings } from "@/components/app-settings-provider";
 import { getCurrencySymbol } from "@/lib/currencies";
 import { auth, db } from "@/lib/firebase";
-import { doc, getDoc, setDoc, updateDoc, deleteDoc } from "firebase/firestore";
+import { doc, getDoc, setDoc, updateDoc, deleteDoc, collection, query, where, getDocs, Timestamp } from "firebase/firestore";
 import { useAuthState } from "react-firebase-hooks/auth";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
-import type { User, SalesmanPlan, WorkerTask } from "@/lib/data";
+import type { User, SalesmanPlan, WorkerTask, Sale, Expense } from "@/lib/data";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { useToast } from "@/hooks/use-toast";
+import { analyzeFinancialHealth, FinancialHealthOutput } from "@/ai/flows/financial-health-analysis";
+import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
+
+
+const AIFinancialSummary = () => {
+    const [summary, setSummary] = useState<FinancialHealthOutput | null>(null);
+    const [loading, setLoading] = useState(true);
+    const [error, setError] = useState<string | null>(null);
+    const { settings } = useAppSettings();
+    const currencySymbol = getCurrencySymbol(settings.currency);
+
+    useEffect(() => {
+        const fetchAndAnalyze = async () => {
+            setLoading(true);
+            try {
+                // Fetch data for the last 30 days
+                const endDate = new Date();
+                const startDate = new Date();
+                startDate.setDate(endDate.getDate() - 30);
+
+                // Fetch Sales
+                const salesQuery = query(
+                    collection(db, "sales"),
+                    where("date", ">=", startDate),
+                    where("date", "<=", endDate)
+                );
+                const salesSnapshot = await getDocs(salesQuery);
+                const salesData: Sale[] = salesSnapshot.docs.map(doc => doc.data() as Sale);
+                const totalRevenue = salesData.reduce((acc, sale) => acc + (sale.totalAmount || 0), 0);
+
+                // Fetch Expenses
+                const expensesQuery = query(
+                    collection(db, "expenses"),
+                    where("date", ">=", startDate.toISOString().split('T')[0]),
+                    where("date", "<=", endDate.toISOString().split('T')[0])
+                );
+                const expensesSnapshot = await getDocs(expensesQuery);
+                const expensesData: Expense[] = expensesSnapshot.docs.map(doc => doc.data() as Expense);
+                const totalExpenses = expensesData.reduce((acc, exp) => acc + exp.amount, 0);
+
+                // Get top products
+                 const productCounts: { [name: string]: number } = {};
+                 salesData.forEach(sale => {
+                     sale.products.forEach(p => {
+                         productCounts[p.productName] = (productCounts[p.productName] || 0) + p.quantity;
+                     });
+                 });
+                const topProducts = Object.entries(productCounts)
+                    .sort(([, a], [, b]) => b - a)
+                    .slice(0, 5)
+                    .map(([name, quantity]) => `${name} (${quantity} sold)`)
+                    .join(', ');
+
+                // Call AI Flow
+                const result = await analyzeFinancialHealth({
+                    totalRevenue,
+                    totalExpenses,
+                    topSellingProducts: topProducts || "No products sold in the last 30 days."
+                });
+
+                setSummary(result);
+
+            } catch (err) {
+                console.error("Error in AI financial analysis:", err);
+                setError("Failed to generate AI summary. Please try again later.");
+            } finally {
+                setLoading(false);
+            }
+        };
+
+        fetchAndAnalyze();
+    }, []);
+
+    if (loading) {
+        return (
+            <Card>
+                <CardHeader>
+                    <CardTitle className="flex items-center gap-2 font-headline">
+                        <Sparkles className="h-6 w-6 text-primary" />
+                        <span>AI Financial Summary (Last 30 Days)</span>
+                    </CardTitle>
+                </CardHeader>
+                <CardContent className="space-y-4">
+                    <Skeleton className="h-6 w-1/2" />
+                    <Skeleton className="h-4 w-full" />
+                    <Skeleton className="h-4 w-4/5" />
+                    <Skeleton className="h-8 w-1/3 mt-2" />
+                </CardContent>
+            </Card>
+        );
+    }
+    
+    if (error) {
+        return (
+             <Alert variant="destructive">
+                <Sparkles className="h-4 w-4" />
+                <AlertTitle>AI Analysis Error</AlertTitle>
+                <AlertDescription>{error}</AlertDescription>
+            </Alert>
+        )
+    }
+
+    if (!summary) return null;
+
+    const isProfit = summary.financialStatus === "Profit";
+
+    return (
+        <Card className="bg-muted/20 border-dashed">
+            <CardHeader>
+                <CardTitle className="flex items-center gap-2 font-headline">
+                    <Sparkles className="h-6 w-6 text-primary" />
+                    AI Financial Summary (Last 30 Days)
+                </CardTitle>
+            </CardHeader>
+            <CardContent className="space-y-4">
+                <div className={`flex items-center gap-2 p-3 rounded-lg ${isProfit ? 'bg-green-100 dark:bg-green-900/30' : 'bg-red-100 dark:bg-red-900/30'}`}>
+                    {isProfit ? <TrendingUp className="h-6 w-6 text-green-600 dark:text-green-400" /> : <TrendingDown className="h-6 w-6 text-red-600 dark:text-red-400" />}
+                    <span className={`text-lg font-bold ${isProfit ? 'text-green-700 dark:text-green-300' : 'text-red-700 dark:text-red-300'}`}>
+                        Status: {summary.financialStatus} (Net: {currencySymbol}{(summary.netResult || 0).toFixed(2)})
+                    </span>
+                </div>
+                <div>
+                    <h4 className="font-semibold mb-1">AI Analyst's Summary:</h4>
+                    <p className="text-sm text-muted-foreground">{summary.summary}</p>
+                </div>
+                <div>
+                    <h4 className="font-semibold mb-1">Suggestions for Improvement:</h4>
+                    <ul className="list-disc list-inside text-sm text-muted-foreground space-y-1">
+                        {summary.suggestions.map((s, i) => <li key={i}>{s}</li>)}
+                    </ul>
+                </div>
+            </CardContent>
+        </Card>
+    )
+}
 
 const SalesmanDashboard = () => {
   const [plan, setPlan] = useState<SalesmanPlan | null>(null);
@@ -307,6 +442,7 @@ export default function DashboardPage() {
         <div className="flex items-center justify-between">
             <h1 className="text-3xl font-bold font-headline">Dashboard</h1>
         </div>
+        {(role === 'admin' || role === 'manager') && <AIFinancialSummary />}
         <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
             <StatsCard
             title="Total Revenue"
@@ -348,3 +484,5 @@ export default function DashboardPage() {
   // Fallback for when role is not determined or no user
   return null;
 }
+
+    

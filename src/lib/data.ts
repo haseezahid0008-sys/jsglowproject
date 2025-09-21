@@ -1,5 +1,6 @@
 
 
+
 export type Product = {
   id: string;
   name: string;
@@ -28,7 +29,7 @@ export type Sale = {
     products: SaleProduct[];
     discount?: number;
     totalAmount: number;
-    createdAt: { seconds: number; nanoseconds: number; } | string;
+    createdAt: { seconds: number; nanoseconds: number; } | string | Date;
 };
 
 export type Expense = {
@@ -76,3 +77,6 @@ export type WorkerTask = {
     progress?: string;
     updatedAt?: { seconds: number; nanoseconds: number; } | Date;
 };
+
+
+    
