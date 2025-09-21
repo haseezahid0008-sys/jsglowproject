@@ -1,4 +1,3 @@
-
 "use client";
 
 import { useForm } from "react-hook-form";
@@ -51,6 +50,7 @@ export default function WorkerTasksPage() {
   const [tasks, setTasks] = useState<{ [key: string]: Partial<WorkerTaskFormValues> }>({});
   const [loading, setLoading] = useState(false);
   const [aiPrompt, setAiPrompt] = useState("");
+  const [workerGender, setWorkerGender] = useState<"male" | "female">("male");
   const [isGenerating, setIsGenerating] = useState(false);
 
   const form = useForm<WorkerTaskFormValues>({
@@ -123,9 +123,9 @@ export default function WorkerTasksPage() {
     }
     setIsGenerating(true);
     try {
-      const result = await generateTaskDescription({ prompt: aiPrompt });
+      const result = await generateTaskDescription({ prompt: aiPrompt, workerGender });
       form.setValue("task", result.taskDescription);
-      toast({ title: "Task Generated", description: "AI has generated the task description." });
+      toast({ title: "Task Generated", description: "AI has generated the task description in Roman Urdu." });
     } catch (error) {
       console.error("Error generating task:", error);
       toast({ title: "AI Error", description: "Failed to generate task from prompt.", variant: "destructive" });
@@ -146,39 +146,53 @@ export default function WorkerTasksPage() {
               </CardDescription>
             </CardHeader>
             <CardContent className="space-y-4">
-              <FormField
-                control={form.control}
-                name="workerId"
-                render={({ field }) => (
+               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                  <FormField
+                    control={form.control}
+                    name="workerId"
+                    render={({ field }) => (
+                      <FormItem>
+                        <FormLabel>Worker</FormLabel>
+                        <Select onValueChange={field.onChange} defaultValue={field.value}>
+                          <FormControl>
+                            <SelectTrigger>
+                              <SelectValue placeholder="Select a worker" />
+                            </SelectTrigger>
+                          </FormControl>
+                          <SelectContent>
+                            {workers.length > 0 ? (
+                              workers.map((worker) => (
+                                <SelectItem key={worker.id} value={worker.id}>
+                                  {worker.name}
+                                </SelectItem>
+                              ))
+                            ) : (
+                              <SelectItem value="loading" disabled>
+                                Loading workers...
+                              </SelectItem>
+                            )}
+                          </SelectContent>
+                        </Select>
+                        <FormMessage />
+                      </FormItem>
+                    )}
+                  />
                   <FormItem>
-                    <FormLabel>Worker</FormLabel>
-                    <Select onValueChange={field.onChange} defaultValue={field.value}>
-                      <FormControl>
+                    <FormLabel>Gender</FormLabel>
+                    <Select onValueChange={(value: "male" | "female") => setWorkerGender(value)} value={workerGender}>
                         <SelectTrigger>
-                          <SelectValue placeholder="Select a worker" />
+                            <SelectValue placeholder="Select gender" />
                         </SelectTrigger>
-                      </FormControl>
-                      <SelectContent>
-                        {workers.length > 0 ? (
-                          workers.map((worker) => (
-                            <SelectItem key={worker.id} value={worker.id}>
-                              {worker.name}
-                            </SelectItem>
-                          ))
-                        ) : (
-                          <SelectItem value="loading" disabled>
-                            Loading workers...
-                          </SelectItem>
-                        )}
-                      </SelectContent>
+                        <SelectContent>
+                            <SelectItem value="male">Male</SelectItem>
+                            <SelectItem value="female">Female</SelectItem>
+                        </SelectContent>
                     </Select>
-                    <FormMessage />
                   </FormItem>
-                )}
-              />
+                </div>
 
               <div className="space-y-2">
-                <FormLabel>AI Task Generator</FormLabel>
+                <FormLabel>AI Task Generator (Roman Urdu)</FormLabel>
                 <div className="flex gap-2">
                   <Input 
                     placeholder="e.g., 50 soap, 20 bleach" 
@@ -191,7 +205,7 @@ export default function WorkerTasksPage() {
                   </Button>
                 </div>
                  <p className="text-sm text-muted-foreground">
-                    Enter keywords and let AI create a detailed task description.
+                    Enter keywords and let AI create a detailed task description in Roman Urdu.
                 </p>
               </div>
 
@@ -203,7 +217,7 @@ export default function WorkerTasksPage() {
                     <FormLabel>Task Description</FormLabel>
                     <FormControl>
                       <Textarea
-                        placeholder="e.g., Pack 50 boxes of soap and 20 boxes of bleach..."
+                        placeholder="e.g., 50 boxes of soap and 20 boxes of bleach..."
                         {...field}
                         rows={5}
                       />
