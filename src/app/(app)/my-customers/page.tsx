@@ -66,7 +66,7 @@ export default function MyCustomersPage() {
     if (!user) return;
     setLoading(true);
     try {
-      const q = query(collection(db, "customers"), where("salesmanId", "==", user.uid), orderBy("name"));
+      const q = query(collection(db, "customers"), where("salesmanId", "==", user.uid));
       const querySnapshot = await getDocs(q);
       const customersData = querySnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Customer));
       setCustomers(customersData);
@@ -389,4 +389,3 @@ export default function MyCustomersPage() {
     </div>
   );
 }
-
