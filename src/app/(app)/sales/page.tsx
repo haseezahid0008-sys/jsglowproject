@@ -38,11 +38,12 @@ import { CalendarIcon, PlusCircle, Trash2 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { format } from "date-fns";
 import { useToast } from "@/hooks/use-toast";
-import { useEffect, useState } from "react";
-import { collection, getDocs, doc, getDoc, query, where, addDoc, serverTimestamp } from "firebase/firestore";
+import { useEffect, useState, useMemo } from "react";
+import { collection, getDocs, doc, getDoc, query, where, addDoc, serverTimestamp, writeBatch, runTransaction } from "firebase/firestore";
 import { auth, db } from "@/lib/firebase";
 import { useAuthState } from "react-firebase-hooks/auth";
-import type { Product, User } from "@/lib/data";
+import type { Product, User, Customer } from "@/lib/data";
+import { Combobox } from "@/components/ui/combobox";
 
 const productSaleSchema = z.object({
   productId: z.string().min(1, "Product is required."),
@@ -56,11 +57,13 @@ const salesEntrySchema = z.object({
     required_error: "A date of sale is required.",
   }),
   salesmanId: z.string().min(1, "Salesman is required."),
-  customer: z.string().min(1, "Customer name is required."),
-  customerPhone: z.string().min(1, "Customer phone number is required."),
-  customerAddress: z.string().min(1, "Customer address is required."),
+  customerId: z.string().min(1, "Customer is required."),
+  customerName: z.string().optional(),
+  customerPhone: z.string().optional(),
+  customerAddress: z.string().optional(),
   products: z.array(productSaleSchema).min(1, "At least one product is required."),
   discount: z.coerce.number().min(0, "Discount cannot be negative.").optional(),
+  amountReceived: z.coerce.number().min(0, "Amount received cannot be negative."),
 });
 
 type SalesEntryFormValues = z.infer<typeof salesEntrySchema>;
@@ -71,57 +74,18 @@ export default function SalesPage() {
   const [userRole, setUserRole] = useState<string | null>(null);
   const [products, setProducts] = useState<Product[]>([]);
   const [salesmen, setSalesmen] = useState<User[]>([]);
+  const [customers, setCustomers] = useState<Customer[]>([]);
   const [loading, setLoading] = useState(true);
-
-  useEffect(() => {
-    const fetchData = async () => {
-      setLoading(true);
-      try {
-        // Fetch User Role
-        if (user) {
-          const userDoc = await getDoc(doc(db, "users", user.uid));
-          if (userDoc.exists()) {
-            const role = userDoc.data().role;
-            setUserRole(role);
-            if (role === 'salesman') {
-              form.setValue('salesmanId', user.uid);
-            }
-          }
-        }
-        
-        // Fetch Products
-        const productsSnapshot = await getDocs(collection(db, "products"));
-        const productsData = productsSnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Product));
-        setProducts(productsData);
-
-        // Fetch Salesmen
-        const q = query(collection(db, "users"), where("role", "==", "salesman"));
-        const salesmenSnapshot = await getDocs(q);
-        const salesmenData = salesmenSnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as User));
-        setSalesmen(salesmenData);
-
-      } catch (error) {
-        console.error("Error fetching data: ", error);
-        toast({ title: "Error", description: "Failed to load required data.", variant: "destructive" });
-      }
-      setLoading(false);
-    };
-
-    if (user) {
-      fetchData();
-    }
-  }, [user]);
 
   const form = useForm<SalesEntryFormValues>({
     resolver: zodResolver(salesEntrySchema),
     defaultValues: {
       date: new Date(),
       salesmanId: "",
-      customer: "",
-      customerPhone: "",
-      customerAddress: "",
+      customerId: "",
       products: [{ productId: "", productName: "", quantity: 1, unitPrice: 0 }],
       discount: 0,
+      amountReceived: 0,
     },
   });
 
@@ -129,32 +93,151 @@ export default function SalesPage() {
     control: form.control,
     name: "products",
   });
+  
+  const customerId = form.watch("customerId");
+
+  useEffect(() => {
+    const fetchData = async () => {
+      if (!user) return;
+      setLoading(true);
+      try {
+        const userDoc = await getDoc(doc(db, "users", user.uid));
+        const role = userDoc.exists() ? userDoc.data().role : null;
+        setUserRole(role);
+
+        if (role === 'salesman') {
+          form.setValue('salesmanId', user.uid);
+          const q = query(collection(db, "customers"), where("salesmanId", "==", user.uid));
+          const custSnapshot = await getDocs(q);
+          setCustomers(custSnapshot.docs.map(d => ({ id: d.id, ...d.data() } as Customer)));
+        } else {
+            // For admin/manager, fetch all customers
+            const custSnapshot = await getDocs(collection(db, "customers"));
+            setCustomers(custSnapshot.docs.map(d => ({ id: d.id, ...d.data() } as Customer)));
+        }
+
+        const productsSnapshot = await getDocs(collection(db, "products"));
+        setProducts(productsSnapshot.docs.map(d => ({ id: d.id, ...d.data() } as Product)));
+
+        if (role === 'admin' || role === 'manager') {
+          const q = query(collection(db, "users"), where("role", "==", "salesman"));
+          const salesmenSnapshot = await getDocs(q);
+          setSalesmen(salesmenSnapshot.docs.map(d => ({ id: d.id, ...d.data() } as User)));
+        }
+      } catch (error) {
+        console.error("Error fetching data: ", error);
+        toast({ title: "Error", description: "Failed to load required data.", variant: "destructive" });
+      }
+      setLoading(false);
+    };
+
+    if(user) fetchData();
+  }, [user, toast]);
+
+  const customerOptions = useMemo(() => {
+    return customers.map(c => ({ value: c.id, label: c.name }));
+  }, [customers]);
 
   async function onSubmit(data: SalesEntryFormValues) {
+    const isNewCustomer = data.customerId === 'new';
+
+    if (isNewCustomer && (!data.customerName || !data.customerPhone || !data.customerAddress)) {
+      toast({ title: "Error", description: "Please fill new customer details.", variant: "destructive" });
+      return;
+    }
+    
+    if (data.products.length === 0 || !data.products[0].productId) {
+      toast({ title: "Error", description: "Please add at least one product.", variant: "destructive" });
+      return;
+    }
+
     const totalAmount = data.products.reduce((acc, p) => acc + (p.quantity * p.unitPrice), 0) - (data.discount || 0);
+    const dueAmount = totalAmount - data.amountReceived;
+
+    if (data.amountReceived > totalAmount) {
+      toast({ title: "Error", description: "Amount received cannot be greater than the total amount.", variant: "destructive" });
+      return;
+    }
 
     try {
-        await addDoc(collection(db, "sales"), {
+      await runTransaction(db, async (transaction) => {
+        let currentCustomerId = data.customerId;
+        let customerData;
+
+        if (isNewCustomer) {
+          const newCustomerRef = doc(collection(db, "customers"));
+          customerData = {
+            name: data.customerName!,
+            phone: data.customerPhone!,
+            address: data.customerAddress!,
+            salesmanId: data.salesmanId,
+            createdAt: serverTimestamp(),
+            totalDue: dueAmount,
+          };
+          transaction.set(newCustomerRef, customerData);
+          currentCustomerId = newCustomerRef.id;
+        } else {
+          const customerRef = doc(db, "customers", currentCustomerId);
+          const customerDoc = await transaction.get(customerRef);
+          if (!customerDoc.exists()) throw new Error("Customer not found!");
+          customerData = customerDoc.data();
+          const newTotalDue = (customerData.totalDue || 0) + dueAmount;
+          transaction.update(customerRef, { totalDue: newTotalDue });
+        }
+        
+        const saleRef = doc(collection(db, "sales"));
+        transaction.set(saleRef, {
             ...data,
+            customerId: currentCustomerId,
+            customerName: isNewCustomer ? data.customerName : customerData.name,
+            customerPhone: isNewCustomer ? data.customerPhone : customerData.phone,
+            customerAddress: isNewCustomer ? data.customerAddress : customerData.address,
             totalAmount,
+            paidAmount: data.amountReceived,
+            dueAmount,
             createdAt: serverTimestamp(),
         });
-        toast({
-            title: "Sale Recorded",
-            description: "The new sale has been successfully recorded.",
-        });
-        form.reset({
-            date: new Date(),
-            salesmanId: userRole === 'salesman' ? user!.uid : "",
-            customer: "",
-            customerPhone: "",
-            customerAddress: "",
-            products: [{ productId: "", productName: "", quantity: 1, unitPrice: 0 }],
-            discount: 0,
-        });
+        
+        if (data.amountReceived > 0) {
+            const paymentRef = doc(collection(db, "payments"));
+            transaction.set(paymentRef, {
+                saleId: saleRef.id,
+                customerId: currentCustomerId,
+                salesmanId: data.salesmanId,
+                amount: data.amountReceived,
+                date: data.date,
+                createdAt: serverTimestamp(),
+            });
+        }
+      });
+
+      toast({
+        title: "Sale Recorded",
+        description: "The new sale has been successfully recorded.",
+      });
+
+      // Refetch customers to include the new one
+      if (isNewCustomer && user) {
+        const q = query(collection(db, "customers"), where("salesmanId", "==", user.uid));
+        const custSnapshot = await getDocs(q);
+        setCustomers(custSnapshot.docs.map(d => ({ id: d.id, ...d.data() } as Customer)));
+      }
+
+      form.reset({
+        date: new Date(),
+        salesmanId: userRole === 'salesman' ? user!.uid : "",
+        customerId: "",
+        customerName: "",
+        customerPhone: "",
+        customerAddress: "",
+        products: [{ productId: "", productName: "", quantity: 1, unitPrice: 0 }],
+        discount: 0,
+        amountReceived: 0,
+      });
+
     } catch (error) {
         console.error("Error saving sale: ", error);
-        toast({ title: "Error", description: "Failed to save the sale.", variant: "destructive" });
+        toast({ title: "Error", description: `Failed to save the sale. ${error instanceof Error ? error.message : ''}`, variant: "destructive" });
     }
   }
 
@@ -222,7 +305,7 @@ export default function SalesPage() {
                     render={({ field }) => (
                         <FormItem>
                         <FormLabel>Salesman</FormLabel>
-                        <Select onValueChange={field.onChange} defaultValue={field.value}>
+                        <Select onValueChange={field.onChange} value={field.value}>
                             <FormControl>
                             <SelectTrigger>
                                 <SelectValue placeholder="Select a salesman" />
@@ -242,47 +325,70 @@ export default function SalesPage() {
                     />
                  )}
               </div>
+              
               <FormField
                 control={form.control}
-                name="customer"
+                name="customerId"
                 render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>Customer Name</FormLabel>
-                    <FormControl>
-                      <Input placeholder="Enter customer name" {...field} />
-                    </FormControl>
+                  <FormItem className="flex flex-col">
+                    <FormLabel>Customer</FormLabel>
+                    <Combobox
+                      options={[{ value: 'new', label: 'Add New Customer' }, ...customerOptions]}
+                      value={field.value}
+                      onChange={field.onChange}
+                      placeholder="Select or add a customer..."
+                    />
                     <FormMessage />
                   </FormItem>
                 )}
               />
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                <FormField
-                  control={form.control}
-                  name="customerPhone"
-                  render={({ field }) => (
-                    <FormItem>
-                      <FormLabel>Customer Phone</FormLabel>
-                      <FormControl>
-                        <Input placeholder="e.g., 0300-1234567" {...field} />
-                      </FormControl>
-                      <FormMessage />
-                    </FormItem>
-                  )}
-                />
-                <FormField
-                  control={form.control}
-                  name="customerAddress"
-                  render={({ field }) => (
-                    <FormItem>
-                      <FormLabel>Customer Address</FormLabel>
-                      <FormControl>
-                        <Input placeholder="e.g., Shop # 5, Main Market, Lahore" {...field} />
-                      </FormControl>
-                      <FormMessage />
-                    </FormItem>
-                  )}
-                />
-              </div>
+
+              {customerId === 'new' && (
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4 border p-4 rounded-md">
+                   <FormField
+                      control={form.control}
+                      name="customerName"
+                      render={({ field }) => (
+                        <FormItem>
+                          <FormLabel>New Customer Name</FormLabel>
+                          <FormControl>
+                            <Input placeholder="Enter customer name" {...field} />
+                          </FormControl>
+                          <FormMessage />
+                        </FormItem>
+                      )}
+                    />
+                    <FormField
+                      control={form.control}
+                      name="customerPhone"
+                      render={({ field }) => (
+                        <FormItem>
+                          <FormLabel>New Customer Phone</FormLabel>
+                          <FormControl>
+                            <Input placeholder="e.g., 0300-1234567" {...field} />
+                          </FormControl>
+                          <FormMessage />
+                        </FormItem>
+                      )}
+                    />
+                    <div className="md:col-span-2">
+                       <FormField
+                          control={form.control}
+                          name="customerAddress"
+                          render={({ field }) => (
+                            <FormItem>
+                              <FormLabel>New Customer Address</FormLabel>
+                              <FormControl>
+                                <Input placeholder="e.g., Shop # 5, Main Market, Lahore" {...field} />
+                              </FormControl>
+                              <FormMessage />
+                            </FormItem>
+                          )}
+                        />
+                    </div>
+                </div>
+              )}
+
             </CardContent>
           </Card>
 
@@ -309,7 +415,7 @@ export default function SalesPage() {
                               }
                               field.onChange(value);
                             }}
-                            defaultValue={field.value}
+                            value={field.value}
                           >
                             <FormControl>
                               <SelectTrigger>
@@ -378,6 +484,40 @@ export default function SalesPage() {
             </CardContent>
           </Card>
           
+           <Card>
+            <CardHeader>
+                <CardTitle>Payment</CardTitle>
+            </CardHeader>
+            <CardContent className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                 <FormField
+                    control={form.control}
+                    name="discount"
+                    render={({ field }) => (
+                    <FormItem>
+                        <FormLabel>Discount</FormLabel>
+                        <FormControl>
+                        <Input type="number" placeholder="0.00" {...field} />
+                        </FormControl>
+                        <FormMessage />
+                    </FormItem>
+                    )}
+                />
+                 <FormField
+                    control={form.control}
+                    name="amountReceived"
+                    render={({ field }) => (
+                    <FormItem>
+                        <FormLabel>Amount Received</FormLabel>
+                        <FormControl>
+                        <Input type="number" placeholder="0.00" {...field} />
+                        </FormControl>
+                        <FormMessage />
+                    </FormItem>
+                    )}
+                />
+            </CardContent>
+           </Card>
+
           <div className="flex justify-end">
             <Button type="submit">Record Sale</Button>
           </div>

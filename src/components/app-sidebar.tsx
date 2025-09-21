@@ -20,7 +20,8 @@ import {
   ClipboardList,
   BookCopy,
   ClipboardPen,
-  BarChartHorizontalBig
+  BarChartHorizontalBig,
+  Users
 } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
@@ -46,6 +47,12 @@ const allMenuItems = [
     label: "Sales Entry",
     icon: DollarSign,
     roles: ["admin", "manager", "cashier", "salesman"],
+  },
+  {
+    href: "/my-customers",
+    label: "My Customers",
+    icon: Users,
+    roles: ["salesman"],
   },
   {
     href: "/sales-records",

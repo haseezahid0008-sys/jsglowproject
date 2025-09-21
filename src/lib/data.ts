@@ -1,6 +1,5 @@
 
 
-
 export type Product = {
   id: string;
   name: string;
@@ -23,12 +22,16 @@ export type Sale = {
     date: { seconds: number; nanoseconds: number; } | Date | string;
     salesmanId: string;
     salesmanName?: string; 
-    customer: string;
+    customer: string; // This will now hold customerId
+    customerId: string;
+    customerName: string;
     customerPhone: string;
     customerAddress: string;
     products: SaleProduct[];
     discount?: number;
     totalAmount: number;
+    paidAmount: number;
+    dueAmount: number;
     createdAt: { seconds: number; nanoseconds: number; } | string | Date;
 };
 
@@ -38,7 +41,27 @@ export type Expense = {
   description: string;
   amount: number;
   date: string;
-  createdAt: { seconds: number; nanoseconds: number; } | string;
+  createdAt: { seconds: number; nanoseconds: number; } | string | Date;
+};
+
+export type Customer = {
+    id: string;
+    name: string;
+    phone: string;
+    address: string;
+    salesmanId: string;
+    totalDue: number;
+    createdAt: { seconds: number; nanoseconds: number; } | string | Date;
+};
+
+export type Payment = {
+    id: string;
+    saleId: string;
+    customerId: string;
+    salesmanId: string;
+    amount: number;
+    date: { seconds: number; nanoseconds: number; } | string | Date;
+    createdAt: { seconds: number; nanoseconds: number; } | string | Date;
 };
 
 
