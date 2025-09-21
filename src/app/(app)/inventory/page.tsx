@@ -56,6 +56,7 @@ type Product = {
   name: string;
   sku: string;
   piecesPerBox: number;
+  stock: number;
   costPrice: number;
   salePrice: number;
   expiryDate?: string;
@@ -101,11 +102,12 @@ export default function InventoryPage() {
     const formData = new FormData(e.currentTarget);
     const name = formData.get("name") as string;
     const piecesPerBox = parseInt(formData.get("piecesPerBox") as string, 10);
+    const stock = parseInt(formData.get("stock") as string, 10);
     const costPrice = parseFloat(formData.get("costPrice") as string);
     const salePrice = parseFloat(formData.get("salePrice") as string);
     const finalExpiryDate = expiryDate ? format(expiryDate, "yyyy-MM-dd") : undefined;
 
-    if (!name || isNaN(costPrice) || isNaN(salePrice) || isNaN(piecesPerBox)) {
+    if (!name || isNaN(costPrice) || isNaN(salePrice) || isNaN(piecesPerBox) || isNaN(stock)) {
       toast({ title: "Error", description: "Please fill all fields correctly.", variant: "destructive" });
       return;
     }
@@ -115,12 +117,12 @@ export default function InventoryPage() {
       if (currentProduct) {
         // Edit
         const productDoc = doc(db, "products", currentProduct.id);
-        await updateDoc(productDoc, { name, piecesPerBox, costPrice, salePrice, expiryDate: finalExpiryDate });
+        await updateDoc(productDoc, { name, piecesPerBox, stock, costPrice, salePrice, expiryDate: finalExpiryDate });
         toast({ title: "Success", description: "Product updated successfully." });
       } else {
         // Add
         const sku = generateSku(name);
-        await addDoc(collection(db, "products"), { name, sku, piecesPerBox, costPrice, salePrice, expiryDate: finalExpiryDate, createdAt: serverTimestamp() });
+        await addDoc(collection(db, "products"), { name, sku, piecesPerBox, stock, costPrice, salePrice, expiryDate: finalExpiryDate, createdAt: serverTimestamp() });
         toast({ title: "Success", description: "Product added successfully." });
       }
       fetchProducts();
@@ -191,6 +193,7 @@ export default function InventoryPage() {
               <TableRow>
                 <TableHead>SKU</TableHead>
                 <TableHead>Product Name</TableHead>
+                <TableHead>Stock (Boxes)</TableHead>
                 <TableHead>Pieces/Box</TableHead>
                 <TableHead>Expiry Date</TableHead>
                 <TableHead className="text-right">Cost Price</TableHead>
@@ -201,17 +204,18 @@ export default function InventoryPage() {
             <TableBody>
               {loading ? (
                 <TableRow>
-                  <TableCell colSpan={7} className="text-center">Loading products...</TableCell>
+                  <TableCell colSpan={8} className="text-center">Loading products...</TableCell>
                 </TableRow>
               ) : products.length === 0 ? (
                 <TableRow>
-                  <TableCell colSpan={7} className="text-center">No products found. Add one to get started.</TableCell>
+                  <TableCell colSpan={8} className="text-center">No products found. Add one to get started.</TableCell>
                 </TableRow>
               ) : (
                 products.map((product) => (
                   <TableRow key={product.id}>
                     <TableCell>{product.sku}</TableCell>
                     <TableCell className="font-medium">{product.name}</TableCell>
+                    <TableCell>{product.stock}</TableCell>
                     <TableCell>{product.piecesPerBox}</TableCell>
                     <TableCell>
                       {product.expiryDate ? format(new Date(product.expiryDate), "dd/MM/yyyy") : 'N/A'}
@@ -272,6 +276,10 @@ export default function InventoryPage() {
                <div className="grid grid-cols-4 items-center gap-4">
                 <Label htmlFor="piecesPerBox" className="text-right">Pieces/Box</Label>
                 <Input id="piecesPerBox" name="piecesPerBox" type="number" defaultValue={currentProduct?.piecesPerBox} className="col-span-3" />
+              </div>
+              <div className="grid grid-cols-4 items-center gap-4">
+                <Label htmlFor="stock" className="text-right">Stock (Boxes)</Label>
+                <Input id="stock" name="stock" type="number" defaultValue={currentProduct?.stock ?? 0} className="col-span-3" />
               </div>
               <div className="grid grid-cols-4 items-center gap-4">
                 <Label htmlFor="costPrice" className="text-right">Cost Price (per Box)</Label>
@@ -339,5 +347,4 @@ export default function InventoryPage() {
     </div>
   );
 }
-
     

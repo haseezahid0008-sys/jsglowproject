@@ -5,6 +5,7 @@ export type Product = {
   name: string;
   sku: string;
   piecesPerBox: number;
+  stock: number;
   costPrice: number;
   salePrice: number;
   expiryDate?: string;

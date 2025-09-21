@@ -39,7 +39,7 @@ import { cn } from "@/lib/utils";
 import { format } from "date-fns";
 import { useToast } from "@/hooks/use-toast";
 import { useEffect, useState, useMemo } from "react";
-import { collection, getDocs, doc, getDoc, query, where, addDoc, serverTimestamp, writeBatch, runTransaction } from "firebase/firestore";
+import { collection, getDocs, doc, getDoc, query, where, addDoc, serverTimestamp, writeBatch, runTransaction, updateDoc } from "firebase/firestore";
 import { auth, db } from "@/lib/firebase";
 import { useAuthState } from "react-firebase-hooks/auth";
 import type { Product, User, Customer } from "@/lib/data";
@@ -161,6 +161,23 @@ export default function SalesPage() {
 
     try {
       await runTransaction(db, async (transaction) => {
+        // 1. Check stock and prepare product updates
+        const productUpdates: { ref: any, newStock: number }[] = [];
+        for (const saleProduct of data.products) {
+            const productRef = doc(db, "products", saleProduct.productId);
+            const productDoc = await transaction.get(productRef);
+            if (!productDoc.exists()) {
+                throw new Error(`Product ${saleProduct.productName} not found.`);
+            }
+            const currentStock = productDoc.data().stock as number;
+            if (currentStock < saleProduct.quantity) {
+                throw new Error(`Not enough stock for ${saleProduct.productName}. Available: ${currentStock}, Requested: ${saleProduct.quantity}`);
+            }
+            const newStock = currentStock - saleProduct.quantity;
+            productUpdates.push({ ref: productRef, newStock });
+        }
+
+        // 2. Handle customer (new or existing)
         let currentCustomerId = data.customerId;
         let customerData;
 
@@ -185,6 +202,7 @@ export default function SalesPage() {
           transaction.update(customerRef, { totalDue: newTotalDue });
         }
         
+        // 3. Create Sale record
         const saleRef = doc(collection(db, "sales"));
         transaction.set(saleRef, {
             ...data,
@@ -198,6 +216,7 @@ export default function SalesPage() {
             createdAt: serverTimestamp(),
         });
         
+        // 4. Create Payment record if amount received
         if (data.amountReceived > 0) {
             const paymentRef = doc(collection(db, "payments"));
             transaction.set(paymentRef, {
@@ -209,19 +228,34 @@ export default function SalesPage() {
                 createdAt: serverTimestamp(),
             });
         }
+
+        // 5. Apply stock updates
+        for (const update of productUpdates) {
+            transaction.update(update.ref, { stock: update.newStock });
+        }
       });
 
       toast({
         title: "Sale Recorded",
-        description: "The new sale has been successfully recorded.",
+        description: "The new sale and stock update have been successfully recorded.",
       });
 
       // Refetch customers to include the new one
       if (isNewCustomer && user) {
-        const q = query(collection(db, "customers"), where("salesmanId", "==", user.uid));
-        const custSnapshot = await getDocs(q);
-        setCustomers(custSnapshot.docs.map(d => ({ id: d.id, ...d.data() } as Customer)));
+        if(userRole === 'salesman'){
+            const q = query(collection(db, "customers"), where("salesmanId", "==", user.uid));
+            const custSnapshot = await getDocs(q);
+            setCustomers(custSnapshot.docs.map(d => ({ id: d.id, ...d.data() } as Customer)));
+        } else {
+            const custSnapshot = await getDocs(collection(db, "customers"));
+            setCustomers(custSnapshot.docs.map(d => ({ id: d.id, ...d.data() } as Customer)));
+        }
       }
+      
+      // Refetch products to get updated stock
+      const productsSnapshot = await getDocs(collection(db, "products"));
+      setProducts(productsSnapshot.docs.map(d => ({ id: d.id, ...d.data() } as Product)));
+
 
       form.reset({
         date: new Date(),
@@ -425,7 +459,7 @@ export default function SalesPage() {
                             <SelectContent>
                               {products.length > 0 ? products.map((product) => (
                                 <SelectItem key={product.id} value={product.id}>
-                                  {product.name}
+                                  {product.name} (Stock: {product.stock})
                                 </SelectItem>
                               )) : <SelectItem value="loading" disabled>Loading products...</SelectItem>}
                             </SelectContent>
