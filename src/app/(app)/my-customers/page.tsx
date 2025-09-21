@@ -3,7 +3,7 @@
 
 import { useState, useEffect } from "react";
 import { db, auth } from "@/lib/firebase";
-import { collection, query, where, getDocs, doc, runTransaction, addDoc, serverTimestamp, getDoc } from "firebase/firestore";
+import { collection, query, where, getDocs, doc, runTransaction, addDoc, serverTimestamp, getDoc, updateDoc, deleteDoc, writeBatch } from "firebase/firestore";
 import { useAuthState } from "react-firebase-hooks/auth";
 import {
   Card,
@@ -34,6 +34,14 @@ import {
   DialogClose,
 } from "@/components/ui/dialog";
 import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuTrigger,
+  DropdownMenuSeparator,
+} from "@/components/ui/dropdown-menu"
+import {
   Accordion,
   AccordionContent,
   AccordionItem,
@@ -44,7 +52,7 @@ import type { Customer, Sale, Payment } from "@/lib/data";
 import { useAppSettings } from "@/components/app-settings-provider";
 import { getCurrencySymbol } from "@/lib/currencies";
 import { Badge } from "@/components/ui/badge";
-import { PlusCircle } from "lucide-react";
+import { PlusCircle, MoreHorizontal, Pencil, Trash2 } from "lucide-react";
 
 type EnrichedSale = Sale & { payments: Payment[] };
 
@@ -82,9 +90,14 @@ export default function MyCustomersPage() {
   const [loading, setLoading] = useState(true);
   const [isPaymentDialogOpen, setIsPaymentDialogOpen] = useState(false);
   const [isAddCustomerDialogOpen, setIsAddCustomerDialogOpen] = useState(false);
+  const [isEditCustomerDialogOpen, setIsEditCustomerDialogOpen] = useState(false);
+  const [isDeleteCustomerDialogOpen, setIsDeleteCustomerDialogOpen] = useState(false);
   const [paymentAmount, setPaymentAmount] = useState<number>(0);
   const [selectedSale, setSelectedSale] = useState<Sale | null>(null);
   const [newCustomer, setNewCustomer] = useState({ name: "", phone: "", address: "" });
+  const [editingCustomer, setEditingCustomer] = useState<Customer | null>(null);
+  const [customerToDelete, setCustomerToDelete] = useState<Customer | null>(null);
+
   const { toast } = useToast();
 
   const fetchCustomers = async () => {
@@ -94,6 +107,7 @@ export default function MyCustomersPage() {
       const q = query(collection(db, "customers"), where("salesmanId", "==", user.uid));
       const querySnapshot = await getDocs(q);
       const customersData = querySnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Customer));
+      customersData.sort((a,b) => a.name.localeCompare(b.name));
       setCustomers(customersData);
     } catch (error) {
       console.error("Error fetching customers: ", error);
@@ -243,15 +257,69 @@ export default function MyCustomersPage() {
         toast({ title: "Error", description: `Failed to add customer.`, variant: "destructive" });
     }
   };
+  
+  const handleUpdateCustomer = async (e: React.FormEvent) => {
+      e.preventDefault();
+      if (!editingCustomer) return;
+      
+      const { name, phone, address } = editingCustomer;
+      if (!name || !phone || !address) {
+          toast({ title: "Missing Information", description: "Please fill out all fields.", variant: "destructive"});
+          return;
+      }
+
+      try {
+          const customerRef = doc(db, "customers", editingCustomer.id);
+          await updateDoc(customerRef, { name, phone, address });
+          toast({ title: "Customer Updated", description: "Customer details have been updated." });
+          setIsEditCustomerDialogOpen(false);
+          setEditingCustomer(null);
+          fetchCustomers();
+      } catch (error) {
+          console.error("Error updating customer:", error);
+          toast({ title: "Error", description: "Failed to update customer.", variant: "destructive" });
+      }
+  }
+
+  const handleDeleteCustomer = async () => {
+    if (!customerToDelete) return;
+    try {
+        // A more robust solution might check for related sales before deleting
+        await deleteDoc(doc(db, "customers", customerToDelete.id));
+
+        toast({ title: "Customer Deleted", description: "The customer has been successfully deleted." });
+        setIsDeleteCustomerDialogOpen(false);
+        setCustomerToDelete(null);
+        fetchCustomers();
+    } catch (error) {
+        console.error("Error deleting customer:", error);
+        toast({ title: "Error", description: "Failed to delete customer.", variant: "destructive" });
+    }
+  };
 
   const handleNewCustomerChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const { name, value } = e.target;
     setNewCustomer(prev => ({ ...prev, [name]: value }));
   };
+  
+  const handleEditCustomerChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const { name, value } = e.target;
+    setEditingCustomer(prev => prev ? ({ ...prev, [name]: value }) : null);
+  };
 
   const openPaymentDialog = (sale: Sale) => {
     setSelectedSale(sale);
     setIsPaymentDialogOpen(true);
+  };
+
+  const openEditDialog = (customer: Customer) => {
+    setEditingCustomer(customer);
+    setIsEditCustomerDialogOpen(true);
+  };
+
+  const openDeleteDialog = (customer: Customer) => {
+    setCustomerToDelete(customer);
+    setIsDeleteCustomerDialogOpen(true);
   };
   
   if (loading && !selectedCustomer) {
@@ -385,9 +453,32 @@ export default function MyCustomersPage() {
                     <TableCell>{customer.phone}</TableCell>
                     <TableCell className="text-right">{currencySymbol}{customer.totalDue.toFixed(2)}</TableCell>
                     <TableCell className="text-right">
-                      <Button variant="outline" size="sm" onClick={() => fetchCustomerDetails(customer)}>
-                        View Details
-                      </Button>
+                       <DropdownMenu>
+                        <DropdownMenuTrigger asChild>
+                          <Button variant="ghost" className="h-8 w-8 p-0">
+                            <span className="sr-only">Open menu</span>
+                            <MoreHorizontal className="h-4 w-4" />
+                          </Button>
+                        </DropdownMenuTrigger>
+                        <DropdownMenuContent align="end">
+                          <DropdownMenuLabel>Actions</DropdownMenuLabel>
+                          <DropdownMenuItem onClick={() => fetchCustomerDetails(customer)}>
+                            View Details
+                          </DropdownMenuItem>
+                          <DropdownMenuItem onClick={() => openEditDialog(customer)}>
+                            <Pencil className="mr-2 h-4 w-4" />
+                            Edit
+                          </DropdownMenuItem>
+                          <DropdownMenuSeparator />
+                          <DropdownMenuItem
+                            className="text-destructive focus:text-destructive"
+                            onClick={() => openDeleteDialog(customer)}
+                          >
+                            <Trash2 className="mr-2 h-4 w-4" />
+                            Delete
+                          </DropdownMenuItem>
+                        </DropdownMenuContent>
+                      </DropdownMenu>
                     </TableCell>
                   </TableRow>
                 ))
@@ -399,38 +490,87 @@ export default function MyCustomersPage() {
       
        {/* Add Customer Dialog */}
       <Dialog open={isAddCustomerDialogOpen} onOpenChange={setIsAddCustomerDialogOpen}>
-        <DialogContent>
-          <form onSubmit={handleAddCustomer}>
-            <DialogHeader>
-                <DialogTitle>Add New Customer</DialogTitle>
-                <DialogDescription>
-                Fill in the details for the new customer. This will add them to your permanent list.
-                </DialogDescription>
-            </DialogHeader>
-            <div className="grid gap-4 py-4">
-                <div className="grid grid-cols-4 items-center gap-4">
-                <Label htmlFor="name" className="text-right">Name</Label>
-                <Input id="name" name="name" value={newCustomer.name} onChange={handleNewCustomerChange} className="col-span-3" placeholder="e.g., Ali General Store" />
+        <form onSubmit={handleAddCustomer}>
+            <DialogContent>
+                <DialogHeader>
+                    <DialogTitle>Add New Customer</DialogTitle>
+                    <DialogDescription>
+                    Fill in the details for the new customer. This will add them to your permanent list.
+                    </DialogDescription>
+                </DialogHeader>
+                <div className="grid gap-4 py-4">
+                    <div className="grid grid-cols-4 items-center gap-4">
+                        <Label htmlFor="name-add" className="text-right">Name</Label>
+                        <Input id="name-add" name="name" value={newCustomer.name} onChange={handleNewCustomerChange} className="col-span-3" placeholder="e.g., Ali General Store" />
+                    </div>
+                    <div className="grid grid-cols-4 items-center gap-4">
+                        <Label htmlFor="phone-add" className="text-right">Phone</Label>
+                        <Input id="phone-add" name="phone" value={newCustomer.phone} onChange={handleNewCustomerChange} className="col-span-3" placeholder="0300-1234567" />
+                    </div>
+                    <div className="grid grid-cols-4 items-center gap-4">
+                        <Label htmlFor="address-add" className="text-right">Address</Label>
+                        <Input id="address-add" name="address" value={newCustomer.address} onChange={handleNewCustomerChange} className="col-span-3" placeholder="Shop # 5, Main Market, Lahore" />
+                    </div>
                 </div>
-                <div className="grid grid-cols-4 items-center gap-4">
-                <Label htmlFor="phone" className="text-right">Phone</Label>
-                <Input id="phone" name="phone" value={newCustomer.phone} onChange={handleNewCustomerChange} className="col-span-3" placeholder="0300-1234567" />
-                </div>
-                <div className="grid grid-cols-4 items-center gap-4">
-                <Label htmlFor="address" className="text-right">Address</Label>
-                <Input id="address" name="address" value={newCustomer.address} onChange={handleNewCustomerChange} className="col-span-3" placeholder="Shop # 5, Main Market, Lahore" />
-                </div>
-            </div>
-            <DialogFooter>
-                <DialogClose asChild>
-                <Button type="button" variant="outline">Cancel</Button>
-                </DialogClose>
-                <Button type="submit">Save Customer</Button>
-            </DialogFooter>
-          </form>
-        </DialogContent>
+                <DialogFooter>
+                    <DialogClose asChild><Button type="button" variant="outline">Cancel</Button></DialogClose>
+                    <Button type="submit">Save Customer</Button>
+                </DialogFooter>
+            </DialogContent>
+        </form>
       </Dialog>
+      
+      {/* Edit Customer Dialog */}
+      {editingCustomer && (
+        <Dialog open={isEditCustomerDialogOpen} onOpenChange={setIsEditCustomerDialogOpen}>
+            <form onSubmit={handleUpdateCustomer}>
+                <DialogContent>
+                    <DialogHeader>
+                        <DialogTitle>Edit Customer</DialogTitle>
+                        <DialogDescription>Update the details for {editingCustomer.name}.</DialogDescription>
+                    </DialogHeader>
+                    <div className="grid gap-4 py-4">
+                        <div className="grid grid-cols-4 items-center gap-4">
+                            <Label htmlFor="name-edit" className="text-right">Name</Label>
+                            <Input id="name-edit" name="name" value={editingCustomer.name} onChange={handleEditCustomerChange} className="col-span-3" />
+                        </div>
+                        <div className="grid grid-cols-4 items-center gap-4">
+                            <Label htmlFor="phone-edit" className="text-right">Phone</Label>
+                            <Input id="phone-edit" name="phone" value={editingCustomer.phone} onChange={handleEditCustomerChange} className="col-span-3" />
+                        </div>
+                        <div className="grid grid-cols-4 items-center gap-4">
+                            <Label htmlFor="address-edit" className="text-right">Address</Label>
+                            <Input id="address-edit" name="address" value={editingCustomer.address} onChange={handleEditCustomerChange} className="col-span-3" />
+                        </div>
+                    </div>
+                    <DialogFooter>
+                        <DialogClose asChild><Button type="button" variant="outline">Cancel</Button></DialogClose>
+                        <Button type="submit">Save Changes</Button>
+                    </DialogFooter>
+                </DialogContent>
+            </form>
+        </Dialog>
+      )}
+
+      {/* Delete Customer Dialog */}
+      {customerToDelete && (
+        <Dialog open={isDeleteCustomerDialogOpen} onOpenChange={setIsDeleteCustomerDialogOpen}>
+            <DialogContent>
+                <DialogHeader>
+                    <DialogTitle>Are you sure?</DialogTitle>
+                    <DialogDescription>
+                        This action cannot be undone. This will permanently delete the customer "{customerToDelete.name}". All associated sales data will remain but will no longer be linked to a customer.
+                    </DialogDescription>
+                </DialogHeader>
+                <DialogFooter>
+                    <DialogClose asChild><Button variant="outline">Cancel</Button></DialogClose>
+                    <Button variant="destructive" onClick={handleDeleteCustomer}>Confirm Delete</Button>
+                </DialogFooter>
+            </DialogContent>
+        </Dialog>
+      )}
     </div>
   );
 }
 
+    

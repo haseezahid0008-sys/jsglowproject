@@ -55,6 +55,12 @@ const allMenuItems = [
     roles: ["salesman"],
   },
   {
+    href: "/customers",
+    label: "Customers",
+    icon: Users,
+    roles: ["admin", "manager", "cashier"],
+  },
+  {
     href: "/sales-records",
     label: "Sales Records",
     icon: BookCopy,
@@ -212,3 +218,5 @@ export function AppSidebar() {
     </Sidebar>
   );
 }
+
+    
