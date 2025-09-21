@@ -151,7 +151,6 @@ export async function generateExpenseReport(
   
   const { startDate, endDate } = parsed.data;
   
-  // Convert dates to yyyy-MM-dd format for string comparison in Firestore
   const formattedStartDate = new Date(startDate).toISOString().split('T')[0];
   const formattedEndDate = new Date(endDate).toISOString().split('T')[0];
 
@@ -163,10 +162,14 @@ export async function generateExpenseReport(
     );
 
     const querySnapshot = await getDocs(expensesQuery);
-    const expensesData: Expense[] = querySnapshot.docs.map(doc => ({ 
-        id: doc.id, 
-        ...doc.data() 
-    } as Expense));
+    const expensesData: Expense[] = querySnapshot.docs.map(doc => {
+        const data = doc.data();
+        return { 
+            id: doc.id, 
+            ...data,
+            createdAt: (data.createdAt as Timestamp)?.toDate().toISOString() || new Date().toISOString(),
+        } as Expense
+    });
 
     if (expensesData.length === 0) {
         return {
