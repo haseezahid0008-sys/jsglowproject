@@ -18,13 +18,14 @@ export type SaleProduct = {
 
 export type Sale = {
     id: string;
-    date: { seconds: number; nanoseconds: number; } | Date;
+    date: { seconds: number; nanoseconds: number; } | Date | string;
     salesmanId: string;
     salesmanName?: string; 
     customer: string;
     customerPhone: string;
     customerAddress: string;
     products: SaleProduct[];
+    discount?: number;
     totalAmount: number;
     createdAt: { seconds: number; nanoseconds: number; };
 };

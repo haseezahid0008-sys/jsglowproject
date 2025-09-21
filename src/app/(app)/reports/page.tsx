@@ -1,23 +1,89 @@
-import { FileText } from "lucide-react";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+
+"use client";
+
+import { useState } from "react";
+import { useFormState } from "react-dom";
+import { generateSalesReport, type ReportState } from "./actions";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
+import { DatePicker } from "@/components/reports/date-picker";
+import { SalesReportDisplay } from "@/components/reports/sales-report-display";
+import { AlertCircle, Loader2 } from "lucide-react";
+import { Alert, AlertTitle, AlertDescription } from "@/components/ui/alert";
+
+const initialState: ReportState = {
+  message: "",
+};
 
 export default function ReportsPage() {
+  const [state, formAction] = useFormState(generateSalesReport, initialState);
+  const [startDate, setStartDate] = useState<Date | undefined>();
+  const [endDate, setEndDate] = useState<Date | undefined>();
+  const [isGenerating, setIsGenerating] = useState(false);
+
+  const handleReportGeneration = async (event: React.FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    setIsGenerating(true);
+    const formData = new FormData(event.currentTarget);
+    if(startDate) formData.set('startDate', startDate.toISOString());
+    if(endDate) formData.set('endDate', endDate.toISOString());
+    await formAction(formData);
+    setIsGenerating(false);
+  };
+
+
   return (
-    <div>
-      <h1 className="text-3xl font-bold mb-8 font-headline">Reports</h1>
-       <Card className="flex flex-col items-center justify-center text-center p-8 md:p-16">
+    <div className="space-y-8">
+      <h1 className="text-3xl font-bold font-headline">Generate Reports</h1>
+
+      <Card>
         <CardHeader>
-          <div className="mx-auto bg-muted rounded-full p-4 w-fit">
-            <FileText className="h-12 w-12 text-muted-foreground" />
-          </div>
-          <CardTitle className="mt-4 font-headline">Advanced Reporting Coming Soon</CardTitle>
+          <CardTitle>Sales Report</CardTitle>
+          <CardDescription>
+            Select a date range to generate a detailed sales report.
+          </CardDescription>
         </CardHeader>
         <CardContent>
-          <p className="text-muted-foreground max-w-md">
-            Get ready for powerful reporting tools. Generate daily, weekly, and monthly reports with insightful analytics. Export your data to PDF and CSV formats with ease.
-          </p>
+          <form onSubmit={handleReportGeneration} className="flex flex-col md:flex-row items-center gap-4">
+            <div className="flex-1 w-full">
+              <DatePicker
+                date={startDate}
+                setDate={setStartDate}
+                placeholder="Start Date"
+                name="startDate"
+              />
+            </div>
+            <div className="flex-1 w-full">
+               <DatePicker
+                date={endDate}
+                setDate={setEndDate}
+                placeholder="End Date"
+                name="endDate"
+              />
+            </div>
+            <Button type="submit" className="w-full md:w-auto" disabled={!startDate || !endDate || isGenerating}>
+                {isGenerating && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+                {isGenerating ? "Generating..." : "Generate Report"}
+            </Button>
+          </form>
         </CardContent>
       </Card>
+      
+      {state.issues && (
+         <Alert variant="destructive">
+            <AlertCircle className="h-4 w-4" />
+            <AlertTitle>Error</AlertTitle>
+            <AlertDescription>
+              {state.message}
+              <ul className="list-disc list-inside mt-2">
+                  {state.issues.map((issue, i) => <li key={i}>{issue}</li>)}
+              </ul>
+            </AlertDescription>
+        </Alert>
+      )}
+
+      {state.data && <SalesReportDisplay data={state.data} />}
     </div>
   );
 }
+
