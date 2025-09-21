@@ -2,88 +2,143 @@
 "use client";
 
 import { useState } from "react";
-import { useFormState } from "react-dom";
-import { generateSalesReport, type ReportState } from "./actions";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { DatePicker } from "@/components/reports/date-picker";
-import { SalesReportDisplay } from "@/components/reports/sales-report-display";
-import { AlertCircle, Loader2 } from "lucide-react";
-import { Alert, AlertTitle, AlertDescription } from "@/components/ui/alert";
-
-const initialState: ReportState = {
-  message: "",
-};
+import { Download, FileText, BarChart2, DollarSign, Package } from "lucide-react";
 
 export default function ReportsPage() {
-  const [state, formAction] = useFormState(generateSalesReport, initialState);
-  const [startDate, setStartDate] = useState<Date | undefined>();
-  const [endDate, setEndDate] = useState<Date | undefined>();
-  const [isGenerating, setIsGenerating] = useState(false);
+  const [salesStartDate, setSalesStartDate] = useState<Date | undefined>();
+  const [salesEndDate, setSalesEndDate] = useState<Date | undefined>();
+  
+  const [expenseStartDate, setExpenseStartDate] = useState<Date | undefined>();
+  const [expenseEndDate, setExpenseEndDate] = useState<Date | undefined>();
 
-  const handleReportGeneration = async (event: React.FormEvent<HTMLFormElement>) => {
-    event.preventDefault();
-    setIsGenerating(true);
-    const formData = new FormData(event.currentTarget);
-    if(startDate) formData.set('startDate', startDate.toISOString());
-    if(endDate) formData.set('endDate', endDate.toISOString());
-    await formAction(formData);
-    setIsGenerating(false);
+  const [plStartDate, setPlStartDate] = useState<Date | undefined>();
+  const [plEndDate, setPlEndDate] = useState<Date | undefined>();
+
+
+  const handleDownload = (reportType: string) => {
+    // Placeholder for download functionality
+    alert(`Downloading ${reportType} report... (Functionality to be implemented)`);
   };
-
 
   return (
     <div className="space-y-8">
-      <h1 className="text-3xl font-bold font-headline">Generate Reports</h1>
+      <div className="flex items-center justify-between mb-8">
+        <h1 className="text-3xl font-bold font-headline">Reports</h1>
+      </div>
 
-      <Card>
-        <CardHeader>
-          <CardTitle>Sales Report</CardTitle>
-          <CardDescription>
-            Select a date range to generate a detailed sales report.
-          </CardDescription>
-        </CardHeader>
-        <CardContent>
-          <form onSubmit={handleReportGeneration} className="flex flex-col md:flex-row items-center gap-4">
-            <div className="flex-1 w-full">
-              <DatePicker
-                date={startDate}
-                setDate={setStartDate}
-                placeholder="Start Date"
-                name="startDate"
-              />
+      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+        {/* Sales Report Card */}
+        <Card>
+          <CardHeader>
+             <div className="flex items-center gap-3">
+                <div className="bg-primary/10 p-3 rounded-full">
+                    <BarChart2 className="h-6 w-6 text-primary" />
+                </div>
+                <CardTitle className="font-headline">Sales Report</CardTitle>
             </div>
-            <div className="flex-1 w-full">
-               <DatePicker
-                date={endDate}
-                setDate={setEndDate}
-                placeholder="End Date"
-                name="endDate"
-              />
+            <CardDescription className="pt-2">
+              Generate a detailed report of all sales within a specific date range.
+            </CardDescription>
+          </CardHeader>
+          <CardContent className="space-y-4">
+            <div className="space-y-2">
+                <label className="text-sm font-medium">Start Date</label>
+                <DatePicker date={salesStartDate} setDate={setSalesStartDate} placeholder="Select start date" />
             </div>
-            <Button type="submit" className="w-full md:w-auto" disabled={!startDate || !endDate || isGenerating}>
-                {isGenerating && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-                {isGenerating ? "Generating..." : "Generate Report"}
+             <div className="space-y-2">
+                <label className="text-sm font-medium">End Date</label>
+                <DatePicker date={salesEndDate} setDate={setSalesEndDate} placeholder="Select end date" />
+            </div>
+            <Button className="w-full" onClick={() => handleDownload("Sales")} disabled={!salesStartDate || !salesEndDate}>
+              <Download className="mr-2 h-4 w-4" />
+              Download Report
             </Button>
-          </form>
-        </CardContent>
-      </Card>
-      
-      {state.issues && (
-         <Alert variant="destructive">
-            <AlertCircle className="h-4 w-4" />
-            <AlertTitle>Error</AlertTitle>
-            <AlertDescription>
-              {state.message}
-              <ul className="list-disc list-inside mt-2">
-                  {state.issues.map((issue, i) => <li key={i}>{issue}</li>)}
-              </ul>
-            </AlertDescription>
-        </Alert>
-      )}
+          </CardContent>
+        </Card>
 
-      {state.data && <SalesReportDisplay data={state.data} />}
+        {/* Expense Report Card */}
+        <Card>
+          <CardHeader>
+            <div className="flex items-center gap-3">
+                <div className="bg-primary/10 p-3 rounded-full">
+                    <FileText className="h-6 w-6 text-primary" />
+                </div>
+                <CardTitle className="font-headline">Expense Report</CardTitle>
+            </div>
+            <CardDescription className="pt-2">
+              Get a breakdown of all expenses categorized by type for a chosen period.
+            </CardDescription>
+          </CardHeader>
+          <CardContent className="space-y-4">
+            <div className="space-y-2">
+                <label className="text-sm font-medium">Start Date</label>
+                <DatePicker date={expenseStartDate} setDate={setExpenseStartDate} placeholder="Select start date" />
+            </div>
+             <div className="space-y-2">
+                <label className="text-sm font-medium">End Date</label>
+                <DatePicker date={expenseEndDate} setDate={setExpenseEndDate} placeholder="Select end date" />
+            </div>
+            <Button className="w-full" onClick={() => handleDownload("Expense")} disabled={!expenseStartDate || !expenseEndDate}>
+              <Download className="mr-2 h-4 w-4" />
+              Download Report
+            </Button>
+          </CardContent>
+        </Card>
+
+        {/* Profit & Loss Report Card */}
+        <Card>
+           <CardHeader>
+             <div className="flex items-center gap-3">
+                <div className="bg-primary/10 p-3 rounded-full">
+                    <DollarSign className="h-6 w-6 text-primary" />
+                </div>
+                <CardTitle className="font-headline">Profit & Loss Report</CardTitle>
+            </div>
+            <CardDescription className="pt-2">
+              Calculate your net profit or loss based on total revenue and expenses.
+            </CardDescription>
+          </CardHeader>
+          <CardContent className="space-y-4">
+            <div className="space-y-2">
+                <label className="text-sm font-medium">Start Date</label>
+                <DatePicker date={plStartDate} setDate={setPlStartDate} placeholder="Select start date" />
+            </div>
+             <div className="space-y-2">
+                <label className="text-sm font-medium">End Date</label>
+                <DatePicker date={plEndDate} setDate={setPlEndDate} placeholder="Select end date" />
+            </div>
+            <Button className="w-full" onClick={() => handleDownload("Profit & Loss")} disabled={!plStartDate || !plEndDate}>
+              <Download className="mr-2 h-4 w-4" />
+              Download Report
+            </Button>
+          </CardContent>
+        </Card>
+        
+        {/* Inventory Report Card */}
+        <Card>
+           <CardHeader>
+             <div className="flex items-center gap-3">
+                <div className="bg-primary/10 p-3 rounded-full">
+                    <Package className="h-6 w-6 text-primary" />
+                </div>
+                <CardTitle className="font-headline">Inventory Report</CardTitle>
+            </div>
+            <CardDescription className="pt-2">
+              Download a complete snapshot of your current product inventory levels.
+            </CardDescription>
+          </CardHeader>
+          <CardContent>
+            <Button className="w-full mt-4" onClick={() => handleDownload("Inventory")}>
+              <Download className="mr-2 h-4 w-4" />
+              Download Report
+            </Button>
+          </CardContent>
+        </Card>
+
+      </div>
     </div>
   );
 }
-
