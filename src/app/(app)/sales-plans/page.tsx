@@ -36,7 +36,8 @@ import { db, auth } from "@/lib/firebase";
 import { useAuthState } from "react-firebase-hooks/auth";
 import type { User, SalesmanPlan } from "@/lib/data";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { Pencil } from "lucide-react";
+import { Pencil, Sparkles, Loader2 } from "lucide-react";
+import { generateSalesPlanItems } from "@/ai/flows/generate-sales-plan-items";
 
 const salesPlanSchema = z.object({
   salesmanId: z.string().min(1, "Salesman is required."),
@@ -55,6 +56,8 @@ export default function SalesPlansPage() {
   const [plans, setPlans] = useState<{ [key: string]: Partial<SalesmanPlan> }>({});
   const [allPlans, setAllPlans] = useState<EnrichedPlan[]>([]);
   const [user] = useAuthState(auth);
+  const [aiPrompt, setAiPrompt] = useState("");
+  const [isGenerating, setIsGenerating] = useState(false);
 
   const form = useForm<SalesPlanFormValues>({
     resolver: zodResolver(salesPlanSchema),
@@ -175,6 +178,23 @@ export default function SalesPlansPage() {
       form.setValue("salesmanId", salesmanId);
       window.scrollTo({ top: 0, behavior: 'smooth' });
   };
+  
+  const handleGenerateItems = async () => {
+    if(!aiPrompt) {
+      toast({ title: "Prompt is empty", description: "Please enter some keywords to generate an item list.", variant: "destructive" });
+      return;
+    }
+    setIsGenerating(true);
+    try {
+      const result = await generateSalesPlanItems({ prompt: aiPrompt });
+      form.setValue("itemsToCarry", result.itemList);
+      toast({ title: "Item List Generated", description: "AI has generated the item list." });
+    } catch (error) {
+      console.error("Error generating item list:", error);
+      toast({ title: "AI Error", description: "Failed to generate item list from prompt.", variant: "destructive" });
+    }
+    setIsGenerating(false);
+  }
 
   return (
     <div className="space-y-8">
@@ -232,6 +252,25 @@ export default function SalesPlansPage() {
                   </FormItem>
                 )}
               />
+
+              <div className="space-y-2">
+                <FormLabel>AI Item List Generator</FormLabel>
+                <div className="flex gap-2">
+                  <Input 
+                    placeholder="e.g., extra soap, new brochures, price list" 
+                    value={aiPrompt}
+                    onChange={(e) => setAiPrompt(e.target.value)}
+                  />
+                  <Button type="button" onClick={handleGenerateItems} disabled={isGenerating}>
+                    {isGenerating ? <Loader2 className="h-4 w-4 animate-spin" /> : <Sparkles className="h-4 w-4" />}
+                    <span className="ml-2 hidden sm:inline">Generate</span>
+                  </Button>
+                </div>
+                 <p className="text-sm text-muted-foreground">
+                    Enter keywords and let AI create a detailed list for the salesman.
+                </p>
+              </div>
+
               <FormField
                 control={form.control}
                 name="itemsToCarry"
