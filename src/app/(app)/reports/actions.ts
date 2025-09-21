@@ -6,6 +6,7 @@ import { collection, query, where, getDocs, Timestamp } from "firebase/firestore
 import { z } from "zod";
 import type { Sale, User, Expense } from "@/lib/data";
 import { getDoc, doc } from "firebase/firestore";
+import { format } from "date-fns";
 
 
 const ReportFormSchema = z.object({
@@ -151,15 +152,15 @@ export async function generateExpenseReport(
   }
   
   const { startDate, endDate } = parsed.data;
-
-  const adjustedEndDate = new Date(endDate);
-  adjustedEndDate.setHours(23, 59, 59, 999);
+  
+  const formattedStartDate = format(new Date(startDate), "yyyy-MM-dd");
+  const formattedEndDate = format(new Date(endDate), "yyyy-MM-dd");
 
   try {
     const expensesQuery = query(
       collection(db, "expenses"),
-      where("date", ">=", startDate),
-      where("date", "<=", format(adjustedEndDate, "yyyy-MM-dd"))
+      where("date", ">=", formattedStartDate),
+      where("date", "<=", formattedEndDate)
     );
 
     const querySnapshot = await getDocs(expensesQuery);
