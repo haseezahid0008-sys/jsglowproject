@@ -90,19 +90,24 @@ export default function MyCustomersPage() {
       const salesQuery = query(
         collection(db, "sales"),
         where("customerId", "==", customer.id)
-        // orderBy("createdAt", "desc") // Removed to prevent index error
       );
       const salesSnapshot = await getDocs(salesQuery);
       const salesData = salesSnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Sale));
       
       const enrichedSales: EnrichedSale[] = await Promise.all(salesData.map(async sale => {
-          const paymentsQuery = query(collection(db, "payments"), where("saleId", "==", sale.id), orderBy("createdAt", "asc"));
+          const paymentsQuery = query(collection(db, "payments"), where("saleId", "==", sale.id));
           const paymentsSnapshot = await getDocs(paymentsQuery);
           const payments = paymentsSnapshot.docs.map(doc => doc.data() as Payment);
+          // Sort payments in code
+          payments.sort((a, b) => {
+              const dateA = (a.createdAt as any)?.seconds || 0;
+              const dateB = (b.createdAt as any)?.seconds || 0;
+              return dateA - dateB;
+          });
           return {...sale, payments };
       }));
       
-      // Sort in code as a fallback
+      // Sort sales in code
       enrichedSales.sort((a, b) => {
           const dateA = a.createdAt instanceof Date ? a.createdAt.getTime() : (a.createdAt as any)?.seconds * 1000 || 0;
           const dateB = b.createdAt instanceof Date ? b.createdAt.getTime() : (b.createdAt as any)?.seconds * 1000 || 0;
@@ -366,37 +371,37 @@ export default function MyCustomersPage() {
       
        {/* Add Customer Dialog */}
        <Dialog open={isAddCustomerDialogOpen} onOpenChange={setIsAddCustomerDialogOpen}>
-        <DialogContent>
-          <form onSubmit={handleAddCustomer}>
-            <DialogHeader>
-              <DialogTitle>Add New Customer</DialogTitle>
-              <DialogDescription>
-                Fill in the details for the new customer. This will add them to your permanent list.
-              </DialogDescription>
-            </DialogHeader>
-            <div className="grid gap-4 py-4">
-              <div className="grid grid-cols-4 items-center gap-4">
-                <Label htmlFor="name" className="text-right">Name</Label>
-                <Input id="name" name="name" className="col-span-3" placeholder="e.g., Ali General Store" />
-              </div>
-              <div className="grid grid-cols-4 items-center gap-4">
-                <Label htmlFor="phone" className="text-right">Phone</Label>
-                <Input id="phone" name="phone" className="col-span-3" placeholder="0300-1234567" />
-              </div>
-              <div className="grid grid-cols-4 items-center gap-4">
-                <Label htmlFor="address" className="text-right">Address</Label>
-                <Input id="address" name="address" className="col-span-3" placeholder="Shop # 5, Main Market, Lahore" />
-              </div>
+        <form onSubmit={handleAddCustomer}>
+          <DialogHeader>
+            <DialogTitle>Add New Customer</DialogTitle>
+            <DialogDescription>
+              Fill in the details for the new customer. This will add them to your permanent list.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="grid gap-4 py-4">
+            <div className="grid grid-cols-4 items-center gap-4">
+              <Label htmlFor="name" className="text-right">Name</Label>
+              <Input id="name" name="name" className="col-span-3" placeholder="e.g., Ali General Store" />
             </div>
-            <DialogFooter>
-              <DialogClose asChild>
-                <Button type="button" variant="outline">Cancel</Button>
-              </DialogClose>
-              <Button type="submit">Save Customer</Button>
-            </DialogFooter>
-          </form>
-        </DialogContent>
+            <div className="grid grid-cols-4 items-center gap-4">
+              <Label htmlFor="phone" className="text-right">Phone</Label>
+              <Input id="phone" name="phone" className="col-span-3" placeholder="0300-1234567" />
+            </div>
+            <div className="grid grid-cols-4 items-center gap-4">
+              <Label htmlFor="address" className="text-right">Address</Label>
+              <Input id="address" name="address" className="col-span-3" placeholder="Shop # 5, Main Market, Lahore" />
+            </div>
+          </div>
+          <DialogFooter>
+            <DialogClose asChild>
+              <Button type="button" variant="outline">Cancel</Button>
+            </DialogClose>
+            <Button type="submit">Save Customer</Button>
+          </DialogFooter>
+        </form>
       </Dialog>
     </div>
   );
 }
+
+    
