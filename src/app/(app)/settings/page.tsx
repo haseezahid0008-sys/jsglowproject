@@ -20,7 +20,10 @@ import type { User } from "@/lib/data";
 
 export type AppSettings = {
   appName: string;
-  logoUrl: string;
+  logoUrlLight: string;
+  logoUrlDark: string;
+  authLogoUrlLight: string;
+  authLogoUrlDark: string;
   faviconUrl: string;
   currency: string;
   signupVisible: boolean;
@@ -34,7 +37,10 @@ export default function SettingsPage() {
   const [roleLoading, setRoleLoading] = useState(true);
   const [settings, setSettings] = useState<AppSettings>({
     appName: "JS Glow",
-    logoUrl: "",
+    logoUrlLight: "",
+    logoUrlDark: "",
+    authLogoUrlLight: "",
+    authLogoUrlDark: "",
     faviconUrl: "",
     currency: "USD",
     signupVisible: true,
@@ -49,7 +55,19 @@ export default function SettingsPage() {
       const settingsDocRef = doc(db, "settings", "app");
       const settingsSnap = await getDoc(settingsDocRef);
       if (settingsSnap.exists()) {
-        setSettings(settingsSnap.data() as AppSettings);
+        // Ensure all fields are present, providing defaults if not
+        const data = settingsSnap.data();
+        setSettings({
+            appName: "JS Glow",
+            logoUrlLight: "",
+            logoUrlDark: "",
+            authLogoUrlLight: "",
+            authLogoUrlDark: "",
+            faviconUrl: "",
+            currency: "USD",
+            signupVisible: true,
+            ...data
+        });
       }
 
       // Fetch user role
@@ -157,17 +175,47 @@ export default function SettingsPage() {
                 />
                 </div>
                 <div className="space-y-2">
-                <Label htmlFor="logoUrl">Logo URL</Label>
+                <Label htmlFor="logoUrlLight">Sidebar Logo URL (Light Mode)</Label>
                 <Input
-                    id="logoUrl"
-                    name="logoUrl"
-                    value={settings.logoUrl}
+                    id="logoUrlLight"
+                    name="logoUrlLight"
+                    value={settings.logoUrlLight}
                     onChange={handleInputChange}
-                    placeholder="https://example.com/logo.png"
+                    placeholder="https://example.com/logo-light.png"
                 />
-                <p className="text-sm text-muted-foreground">
+                 <p className="text-sm text-muted-foreground">
                     Your logo will be displayed in the sidebar. Recommended size: 32x32 pixels.
                 </p>
+                </div>
+                <div className="space-y-2">
+                <Label htmlFor="logoUrlDark">Sidebar Logo URL (Dark Mode)</Label>
+                <Input
+                    id="logoUrlDark"
+                    name="logoUrlDark"
+                    value={settings.logoUrlDark}
+                    onChange={handleInputChange}
+                    placeholder="https://example.com/logo-dark.png"
+                />
+                </div>
+                 <div className="space-y-2">
+                <Label htmlFor="authLogoUrlLight">Auth Page Logo URL (Light Mode)</Label>
+                <Input
+                    id="authLogoUrlLight"
+                    name="authLogoUrlLight"
+                    value={settings.authLogoUrlLight}
+                    onChange={handleInputChange}
+                    placeholder="https://example.com/auth-logo-light.png"
+                />
+                </div>
+                 <div className="space-y-2">
+                <Label htmlFor="authLogoUrlDark">Auth Page Logo URL (Dark Mode)</Label>
+                <Input
+                    id="authLogoUrlDark"
+                    name="authLogoUrlDark"
+                    value={settings.authLogoUrlDark}
+                    onChange={handleInputChange}
+                    placeholder="https://example.com/auth-logo-dark.png"
+                />
                 </div>
                 <div className="space-y-2">
                 <Label htmlFor="faviconUrl">Favicon URL</Label>

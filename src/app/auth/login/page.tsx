@@ -20,6 +20,7 @@ import Link from "next/link";
 import Image from "next/image";
 import { useAppSettings } from "@/components/app-settings-provider";
 import { Skeleton } from "@/components/ui/skeleton";
+import { useTheme } from "next-themes";
 
 
 export default function LoginPage() {
@@ -28,6 +29,7 @@ export default function LoginPage() {
   const { toast } = useToast();
   const router = useRouter();
   const { settings, loading: settingsLoading } = useAppSettings();
+  const { theme } = useTheme();
 
   const handleEmailLogin = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -44,12 +46,16 @@ export default function LoginPage() {
     }
   };
 
+  const logoUrl = theme === 'dark' ? settings.authLogoUrlDark || settings.authLogoUrlLight : settings.authLogoUrlLight;
+
 
   return (
     <div className="relative flex flex-col items-center justify-center min-h-screen bg-background">
        <Card className="mx-auto max-w-sm w-full z-10">
          <CardHeader className="text-center">
-            <Image src="https://iili.io/KYqQC1R.png" alt="Logo" width={40} height={40} className="mx-auto mb-2" />
+            {settingsLoading ? <Skeleton className="h-10 w-10 mx-auto mb-2" /> : (
+                logoUrl ? <Image src={logoUrl} alt="Logo" width={40} height={40} className="mx-auto mb-2" unoptimized/> : <Image src="https://iili.io/KYqQC1R.png" alt="Logo" width={40} height={40} className="mx-auto mb-2" />
+            )}
           <CardTitle className="text-2xl font-headline">Login to {settingsLoading ? <Skeleton className="h-6 w-24 inline-block" /> : settings.appName}</CardTitle>
           <CardDescription>
             Enter your email below to login to your account

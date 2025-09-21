@@ -33,6 +33,7 @@ import { auth, db } from "@/lib/firebase";
 import { doc, getDoc } from "firebase/firestore";
 import { useState, useEffect } from "react";
 import { Skeleton } from "@/components/ui/skeleton";
+import { useTheme } from "next-themes";
 
 type UserRole = "admin" | "manager" | "cashier" | "salesman" | "worker";
 
@@ -135,6 +136,7 @@ const secondaryMenuItems = [
 export function AppSidebar() {
   const pathname = usePathname();
   const { settings, loading: settingsLoading } = useAppSettings();
+  const { theme } = useTheme();
   const [user, authLoading] = useAuthState(auth);
   const [role, setRole] = useState<UserRole | null>(null);
   const [roleLoading, setRoleLoading] = useState(true);
@@ -161,7 +163,8 @@ export function AppSidebar() {
 
   const menuItems = allMenuItems.filter(item => role && item.roles.includes(role));
   const filteredSecondaryMenuItems = secondaryMenuItems.filter(item => role && item.roles.includes(role));
-
+  
+  const logoUrl = theme === 'dark' ? settings.logoUrlDark : settings.logoUrlLight;
 
   return (
     <Sidebar collapsible="icon" variant="sidebar" side="left">
@@ -174,8 +177,8 @@ export function AppSidebar() {
             </>
           ) : (
             <>
-              {settings.logoUrl ? (
-                <Image src={settings.logoUrl} alt="Logo" width={32} height={32} className="h-8 w-8" />
+              {logoUrl ? (
+                <Image src={logoUrl} alt="Logo" width={32} height={32} className="h-8 w-8" unoptimized/>
               ) : (
                 <Warehouse className="h-8 w-8 text-primary" />
               )}

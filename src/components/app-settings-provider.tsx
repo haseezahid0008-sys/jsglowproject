@@ -17,7 +17,10 @@ const AppSettingsContext = createContext<AppSettingsContextType | undefined>(und
 export function AppSettingsProvider({ children }: { children: React.ReactNode }) {
   const [settings, setSettings] = useState<AppSettings>({
     appName: 'JS Glow',
-    logoUrl: '',
+    logoUrlLight: '',
+    logoUrlDark: '',
+    authLogoUrlLight: '',
+    authLogoUrlDark: '',
     faviconUrl: '',
     currency: 'USD',
     signupVisible: true,
@@ -30,7 +33,7 @@ export function AppSettingsProvider({ children }: { children: React.ReactNode })
     const unsubscribe = onSnapshot(docRef, (docSnap) => {
         if (docSnap.exists()) {
             const fetchedSettings = docSnap.data() as AppSettings;
-            setSettings(fetchedSettings);
+            setSettings(prev => ({ ...prev, ...fetchedSettings }));
 
             if (fetchedSettings.faviconUrl) {
                 let link = document.querySelector<HTMLLinkElement>("link[rel*='icon']");

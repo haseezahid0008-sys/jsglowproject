@@ -29,6 +29,7 @@ import {
 import { Role } from "@/lib/data";
 import { useAppSettings } from "@/components/app-settings-provider";
 import { Skeleton } from "@/components/ui/skeleton";
+import { useTheme } from "next-themes";
 
 
 export default function SignupPage() {
@@ -39,6 +40,7 @@ export default function SignupPage() {
   const { toast } = useToast();
   const router = useRouter();
   const { settings, loading: settingsLoading } = useAppSettings();
+  const { theme } = useTheme();
 
   useEffect(() => {
     if (!settingsLoading && !settings.signupVisible) {
@@ -88,6 +90,8 @@ export default function SignupPage() {
         });
     }
   };
+
+  const logoUrl = theme === 'dark' ? settings.authLogoUrlDark || settings.authLogoUrlLight : settings.authLogoUrlLight;
   
   if (settingsLoading || !settings.signupVisible) {
     return (
@@ -119,7 +123,9 @@ export default function SignupPage() {
     <div className="relative flex flex-col items-center justify-center min-h-screen bg-background">
       <Card className="mx-auto max-w-sm w-full z-10">
         <CardHeader className="text-center">
-          <Image src="https://iili.io/KYqQC1R.png" alt="Logo" width={40} height={40} className="mx-auto mb-2" />
+          {settingsLoading ? <Skeleton className="h-10 w-10 mx-auto mb-2" /> : (
+                logoUrl ? <Image src={logoUrl} alt="Logo" width={40} height={40} className="mx-auto mb-2" unoptimized/> : <Image src="https://iili.io/KYqQC1R.png" alt="Logo" width={40} height={40} className="mx-auto mb-2" />
+            )}
           <CardTitle className="text-2xl font-headline">Create an Account</CardTitle>
           <CardDescription>
             Enter your details below to create your account
