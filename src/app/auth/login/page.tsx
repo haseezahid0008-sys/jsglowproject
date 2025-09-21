@@ -46,8 +46,8 @@ export default function LoginPage() {
 
 
   return (
-    <div className="flex items-center justify-center min-h-screen bg-background">
-       <Card className="mx-auto max-w-sm w-full">
+    <div className="relative flex flex-col items-center justify-center min-h-screen bg-background">
+       <Card className="mx-auto max-w-sm w-full z-10">
          <CardHeader className="text-center">
             <Warehouse className="h-10 w-10 text-primary mx-auto mb-2" />
           <CardTitle className="text-2xl font-headline">Login to {settingsLoading ? <Skeleton className="h-6 w-24 inline-block" /> : settings.appName}</CardTitle>
@@ -98,6 +98,9 @@ export default function LoginPage() {
           </div>
         </CardContent>
       </Card>
+      <footer className="absolute bottom-4 text-center text-sm text-muted-foreground">
+        <p>Developed by <a href="http://waseemakram.wuaze.com" target="_blank" rel="noopener noreferrer" className="hover:text-primary">Waseem Akram</a></p>
+      </footer>
     </div>
   );
 }
