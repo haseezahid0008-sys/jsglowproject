@@ -5,23 +5,35 @@ import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { DatePicker } from "@/components/reports/date-picker";
-import { Download, FileText, BarChart2, DollarSign, Package } from "lucide-react";
+import { Download, FileText, BarChart2, DollarSign, Package, AlertTriangle } from "lucide-react";
+import { SalesReportDownloader } from "@/components/reports/sales-report-downloader";
+import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
+
 
 export default function ReportsPage() {
   const [salesStartDate, setSalesStartDate] = useState<Date | undefined>();
   const [salesEndDate, setSalesEndDate] = useState<Date | undefined>();
-  
+  const [salesReportError, setSalesReportError] = useState<string | null>(null);
+
   const [expenseStartDate, setExpenseStartDate] = useState<Date | undefined>();
   const [expenseEndDate, setExpenseEndDate] = useState<Date | undefined>();
 
   const [plStartDate, setPlStartDate] = useState<Date | undefined>();
   const [plEndDate, setPlEndDate] = useState<Date | undefined>();
 
-
   const handleDownload = (reportType: string) => {
-    // Placeholder for download functionality
-    alert(`Downloading ${reportType} report... (Functionality to be implemented)`);
+    // This is now handled by specific components
+    alert(`This functionality for ${reportType} is not yet implemented.`);
   };
+
+  const validateSalesReportDates = () => {
+      if (salesStartDate && salesEndDate && salesStartDate > salesEndDate) {
+          setSalesReportError("Start date cannot be after end date.");
+          return false;
+      }
+      setSalesReportError(null);
+      return true;
+  }
 
   return (
     <div className="space-y-8">
@@ -40,7 +52,7 @@ export default function ReportsPage() {
                 <CardTitle className="font-headline">Sales Report</CardTitle>
             </div>
             <CardDescription className="pt-2">
-              Generate a detailed report of all sales within a specific date range.
+              Generate and download a detailed CSV of all sales within a specific date range.
             </CardDescription>
           </CardHeader>
           <CardContent className="space-y-4">
@@ -52,10 +64,18 @@ export default function ReportsPage() {
                 <label className="text-sm font-medium">End Date</label>
                 <DatePicker date={salesEndDate} setDate={setSalesEndDate} placeholder="Select end date" />
             </div>
-            <Button className="w-full" onClick={() => handleDownload("Sales")} disabled={!salesStartDate || !salesEndDate}>
-              <Download className="mr-2 h-4 w-4" />
-              Download Report
-            </Button>
+             {salesReportError && (
+                <Alert variant="destructive">
+                    <AlertTriangle className="h-4 w-4" />
+                    <AlertTitle>Validation Error</AlertTitle>
+                    <AlertDescription>{salesReportError}</AlertDescription>
+                </Alert>
+             )}
+            <SalesReportDownloader 
+              startDate={salesStartDate}
+              endDate={salesEndDate}
+              onValidate={validateSalesReportDates}
+            />
           </CardContent>
         </Card>
 

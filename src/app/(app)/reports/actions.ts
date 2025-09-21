@@ -2,9 +2,11 @@
 "use server";
 
 import { db } from "@/lib/firebase";
-import { collection, query, where, getDocs, Timestamp, getDoc, doc } from "firebase/firestore";
+import { collection, query, where, getDocs, Timestamp } from "firebase/firestore";
 import { z } from "zod";
 import type { Sale, User } from "@/lib/data";
+import { getDoc, doc } from "firebase/firestore";
+
 
 const FormSchema = z.object({
   startDate: z.string().min(1, "Start date is required."),
@@ -27,7 +29,7 @@ export type ReportData = {
 
 export type ReportState = {
   message: string;
-  issues?: string[];
+  issues?: z.ZodIssue[];
   data?: ReportData;
 };
 
@@ -43,13 +45,18 @@ export async function generateSalesReport(
   if (!parsed.success) {
     return {
       message: "Invalid form data.",
-      issues: parsed.error.issues.map(i => i.message),
+      issues: parsed.error.issues,
     };
   }
 
   const { startDate, endDate } = parsed.data;
+  
+  // Adjust end date to include the whole day
+  const adjustedEndDate = new Date(endDate);
+  adjustedEndDate.setHours(23, 59, 59, 999);
+
   const startTimestamp = Timestamp.fromDate(new Date(startDate));
-  const endTimestamp = Timestamp.fromDate(new Date(endDate));
+  const endTimestamp = Timestamp.fromDate(adjustedEndDate);
 
   try {
     const salesQuery = query(
@@ -59,7 +66,16 @@ export async function generateSalesReport(
     );
 
     const querySnapshot = await getDocs(salesQuery);
-    const salesData = querySnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Sale));
+    const salesData: Sale[] = querySnapshot.docs.map(doc => {
+      const data = doc.data();
+      return { 
+        id: doc.id, 
+        ...data,
+        // Convert Firestore Timestamp to ISO string
+        date: (data.date as Timestamp).toDate().toISOString(),
+        createdAt: (data.createdAt as Timestamp).toDate().toISOString(),
+      } as unknown as Sale;
+    });
 
     if (salesData.length === 0) {
         return {
@@ -72,9 +88,13 @@ export async function generateSalesReport(
         salesData.map(async (sale) => {
           let salesmanName = "N/A";
           if (sale.salesmanId) {
-            const userDoc = await getDoc(doc(db, "users", sale.salesmanId));
-            if (userDoc.exists()) {
-              salesmanName = (userDoc.data() as User).name;
+            try {
+              const userDoc = await getDoc(doc(db, "users", sale.salesmanId));
+              if (userDoc.exists()) {
+                salesmanName = (userDoc.data() as User).name;
+              }
+            } catch (e) {
+                console.error(`Could not fetch user ${sale.salesmanId}`, e)
             }
           }
           return {
