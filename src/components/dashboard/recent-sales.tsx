@@ -75,23 +75,23 @@ export function RecentSales() {
               <div key={sale.id} className="flex items-center">
                 <Avatar className="h-9 w-9">
                   <AvatarFallback>
-                    {sale.customer
-                      .split(" ")
+                    {sale.customerName
+                      ?.split(" ")
                       .map((n) => n[0])
                       .join("")
-                      .toUpperCase()}
+                      .toUpperCase() || 'N/A'}
                   </AvatarFallback>
                 </Avatar>
                 <div className="ml-4 space-y-1">
                   <p className="text-sm font-medium leading-none">
-                    {sale.customer}
+                    {sale.customerName || 'N/A'}
                   </p>
                   <p className="text-sm text-muted-foreground">
                     Sold by: {sale.salesmanName}
                   </p>
                 </div>
                 <div className="ml-auto font-medium font-headline">
-                  +{currencySymbol}{sale.totalAmount.toFixed(2)}
+                  +{currencySymbol}{(sale.totalAmount ?? 0).toFixed(2)}
                 </div>
               </div>
             ))}
