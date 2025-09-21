@@ -10,10 +10,10 @@ const nextConfig: NextConfig = {
     ignoreDuringBuilds: true,
   },
   experimental: {
-    allowedDevOrigins: [
-      'https://6000-firebase-studio-1758255405325.cluster-ulqnojp5endvgve6krhe7klaws.cloudworkstations.dev',
-    ],
   },
+  allowedDevOrigins: [
+      'https://6000-firebase-studio-1758255405325.cluster-ulqnojp5endvgve6krhe7klaws.cloudworkstations.dev',
+  ],
   images: {
     remotePatterns: [
       {
