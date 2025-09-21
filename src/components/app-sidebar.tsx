@@ -106,7 +106,7 @@ const allMenuItems = [
     href: "/reports",
     label: "Reports",
     icon: FileText,
-    roles: ["admin", "manager"],
+    roles: ["admin", "manager", "salesman", "worker"],
   },
 ];
 
@@ -218,5 +218,3 @@ export function AppSidebar() {
     </Sidebar>
   );
 }
-
-    

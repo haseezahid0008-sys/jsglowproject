@@ -10,7 +10,7 @@ import { RecentSales } from "@/components/dashboard/recent-sales";
 import { useAppSettings } from "@/components/app-settings-provider";
 import { getCurrencySymbol } from "@/lib/currencies";
 import { auth, db } from "@/lib/firebase";
-import { doc, getDoc, setDoc, updateDoc, deleteDoc, collection, query, where, getDocs, Timestamp } from "firebase/firestore";
+import { doc, getDoc, setDoc, updateDoc, deleteDoc, collection, query, where, getDocs, Timestamp, addDoc, serverTimestamp } from "firebase/firestore";
 import { useAuthState } from "react-firebase-hooks/auth";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -256,20 +256,9 @@ const WorkerDashboard = () => {
             try {
                 const taskDoc = await getDoc(taskDocRef);
                 if (taskDoc.exists()) {
-                    const taskData = taskDoc.data() as WorkerTask;
-                    const now = new Date();
-                    const today1PM = new Date(now.getFullYear(), now.getMonth(), now.getDate(), 13, 0, 0); // 1 PM
-                    const taskLastUpdated = taskData.updatedAt?.toDate();
-
-                    if (taskLastUpdated && taskLastUpdated < today1PM && now >= today1PM) {
-                        // Task is old and current time is past 1 PM, reset it.
-                        await deleteDoc(taskDocRef);
-                        setTask(null);
-                        toast({ title: "Task Reset", description: "Your previous task has been cleared." });
-                    } else {
-                        setTask(taskData);
-                        setProgress(taskData.progress || "");
-                    }
+                    setTask(taskDoc.data() as WorkerTask);
+                } else {
+                    setTask(null);
                 }
             } catch (error) {
                 console.error("Error fetching worker task: ", error);
@@ -287,11 +276,32 @@ const WorkerDashboard = () => {
 
         setIsSubmitting(true);
         try {
-            await setDoc(doc(db, "worker_tasks", user.uid), {
+            const taskDocRef = doc(db, "worker_tasks", user.uid);
+            await setDoc(taskDocRef, {
                 ...task,
                 progress: progress,
+                updatedAt: serverTimestamp()
             }, { merge: true });
+            
             toast({ title: "Success", description: "Your progress has been updated." });
+
+            // Check if progress is "done"
+            if (progress.trim().toLowerCase() === 'done') {
+                // Move to history
+                await addDoc(collection(db, "worker_task_history"), {
+                    workerId: user.uid,
+                    task: task.task,
+                    completedAt: serverTimestamp()
+                });
+
+                // Delete from active tasks
+                await deleteDoc(taskDocRef);
+
+                setTask(null);
+                setProgress("");
+                toast({ title: "Task Completed!", description: "Great job! Your task has been moved to history." });
+            }
+
         } catch (error) {
             console.error("Error updating progress: ", error);
             toast({ title: "Error", description: "Failed to update progress.", variant: "destructive" });
@@ -336,7 +346,7 @@ const WorkerDashboard = () => {
                                     id="progress"
                                     value={progress}
                                     onChange={(e) => setProgress(e.target.value)}
-                                    placeholder="e.g., 40 boxes packed, 10 remaining"
+                                    placeholder="e.g., 40 boxes packed. Type 'Done' to complete."
                                 />
                                 <p className="text-sm text-muted-foreground">
                                     Let your manager know how much work you've completed.
@@ -484,7 +494,3 @@ export default function DashboardPage() {
   // Fallback for when role is not determined or no user
   return null;
 }
-
-    
-
-    
